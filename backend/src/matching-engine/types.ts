@@ -30,10 +30,10 @@ export interface Order{ // interface means a type that defines the structure of 
     type: OrderType;
     contractType: ContractType;
     price: number;
-    quantity: Number;
+    quantity: number;
     status: OrderStatus;
     filledQuantity: number;
-    averageFillprice: number;
+    averageFillPrice: number;
     createdAt: Date;
 }
 
@@ -53,9 +53,9 @@ export interface Trade {
     createdAt: Date;
 }
 
-// price level in the order book: it is a price point at which there are orders to buy or sell, it is used to represent the liquidity of the market at a specific price point
+// accumulated representation of all orders at the same price level
 export interface PriceLevel {
     price: number;
     totalQuantity: number;
-    orders: Order[];
+    orders: Order[];// this is queue of orders at this price level, we will fill orders in the order they were added to the order book (FIFO) (ensure price-time priority)
 }
