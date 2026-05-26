@@ -1472,7 +1472,13 @@ export interface PriceLevel {
 ```typescript
 // src/matching-engine/order-book.ts
 
-import { Order, OrderSide, PriceLevel } from './types';
+import { Order, OrderSide, OrderStatus, PriceLevel } from './types';
+
+export interface BookFill {
+  order: Order;
+  price: number;
+  quantity: number;
+}
 
 export class OrderBook {
   private bids: Map<number, PriceLevel> = new Map();
@@ -1499,23 +1505,18 @@ export class OrderBook {
   }
 
   addOrder(order: Order): void {
-    this.orderIndex.set(order.id, order);
     const remainingQty = order.quantity - order.filledQuantity;
     if (remainingQty <= 0) return;
 
-    const price = order.price;
-    if (!this.bids.has(price) && order.side === OrderSide.BUY) {
-      this.bids.set(price, { price, orders: [], totalQuantity: 0 });
-    }
-    if (!this.asks.has(price) && order.side === OrderSide.SELL) {
-      this.asks.set(price, { price, orders: [], totalQuantity: 0 });
+    const levels = order.side === OrderSide.BUY ? this.bids : this.asks;
+    if (!levels.has(order.price)) {
+      levels.set(order.price, { price: order.price, orders: [], totalQuantity: 0 });
     }
 
-    const level = order.side === OrderSide.BUY
-      ? this.bids.get(price)!
-      : this.asks.get(price)!;
+    const level = levels.get(order.price)!;
     level.orders.push(order);
     level.totalQuantity += remainingQty;
+    this.orderIndex.set(order.id, order);
   }
 
   removeOrder(orderId: string): Order | null {
@@ -1524,89 +1525,97 @@ export class OrderBook {
 
     const levels = order.side === OrderSide.BUY ? this.bids : this.asks;
     const level = levels.get(order.price);
-    if (level) {
-      level.orders = level.orders.filter((o) => o.id !== orderId);
-      level.totalQuantity = level.orders.reduce(
-        (sum, o) => sum + (o.quantity - o.filledQuantity), 0
-      );
-      if (level.orders.length === 0) levels.delete(order.price);
-    }
+    if (!level) return null;
+
+    level.orders = level.orders.filter((o) => o.id !== orderId);
+    level.totalQuantity = level.orders.reduce(
+      (sum, o) => sum + (o.quantity - o.filledQuantity), 0
+    );
+
+    if (level.orders.length === 0) levels.delete(order.price);
     this.orderIndex.delete(orderId);
     return order;
   }
 
   canMatchBuy(buyPrice: number): boolean {
     const bestAsk = this.getBestAsk();
-    return bestAsk !== null && buyPrice >= bestAsk;
+    return bestAsk !== null && bestAsk <= buyPrice;
   }
 
   canMatchSell(sellPrice: number): boolean {
     const bestBid = this.getBestBid();
-    return bestBid !== null && sellPrice <= bestBid;
+    return bestBid !== null && bestBid >= sellPrice;
   }
 
-  fillFromAsks(quantity: number): { filled: Order[]; remaining: number } {
-    const filled: Order[] = [];
+  fillFromAsks(quantity: number, maxPrice: number): BookFill[] {
+    const fills: BookFill[] = [];
     let remaining = quantity;
 
-    while (remaining > 0 && this.asks.size > 0) {
-      const bestAskPrice = this.getBestAsk()!;
+    while (remaining > 0) {
+      const bestAskPrice = this.getBestAsk();
+      if (bestAskPrice === null || bestAskPrice > maxPrice) break;
+
       const level = this.asks.get(bestAskPrice)!;
-
-      while (remaining > 0 && level.orders.length > 0) {
-        const order = level.orders[0];
-        const availableQty = order.quantity - order.filledQuantity;
-        const fillQty = Math.min(remaining, availableQty);
-        order.filledQuantity += fillQty;
-        remaining -= fillQty;
-        filled.push(order);
-
-        if (order.filledQuantity === order.quantity) {
-          level.orders.shift();
-          this.orderIndex.delete(order.id);
-        }
-      }
-
-      if (level.orders.length === 0) this.asks.delete(bestAskPrice);
-      else {
-        level.totalQuantity = level.orders.reduce(
-          (sum, o) => sum + (o.quantity - o.filledQuantity), 0
-        );
-      }
+      this.fillFromLevel(level, this.asks, remaining, fills);
+      remaining = quantity - fills.reduce((sum, fill) => sum + fill.quantity, 0);
     }
-    return { filled, remaining };
+
+    return fills;
   }
 
-  fillFromBids(quantity: number): { filled: Order[]; remaining: number } {
-    const filled: Order[] = [];
+  fillFromBids(quantity: number, minPrice: number): BookFill[] {
+    const fills: BookFill[] = [];
     let remaining = quantity;
 
-    while (remaining > 0 && this.bids.size > 0) {
-      const bestBidPrice = this.getBestBid()!;
+    while (remaining > 0) {
+      const bestBidPrice = this.getBestBid();
+      if (bestBidPrice === null || bestBidPrice < minPrice) break;
+
       const level = this.bids.get(bestBidPrice)!;
+      this.fillFromLevel(level, this.bids, remaining, fills);
+      remaining = quantity - fills.reduce((sum, fill) => sum + fill.quantity, 0);
+    }
 
-      while (remaining > 0 && level.orders.length > 0) {
-        const order = level.orders[0];
-        const availableQty = order.quantity - order.filledQuantity;
-        const fillQty = Math.min(remaining, availableQty);
-        order.filledQuantity += fillQty;
-        remaining -= fillQty;
-        filled.push(order);
+    return fills;
+  }
 
-        if (order.filledQuantity === order.quantity) {
-          level.orders.shift();
-          this.orderIndex.delete(order.id);
-        }
-      }
+  private fillFromLevel(
+    level: PriceLevel,
+    levels: Map<number, PriceLevel>,
+    maxQuantity: number,
+    fills: BookFill[]
+  ): void {
+    let remaining = maxQuantity;
 
-      if (level.orders.length === 0) this.bids.delete(bestBidPrice);
-      else {
-        level.totalQuantity = level.orders.reduce(
-          (sum, o) => sum + (o.quantity - o.filledQuantity), 0
-        );
+    while (remaining > 0 && level.orders.length > 0) {
+      const passiveOrder = level.orders[0];
+      const availableQty = passiveOrder.quantity - passiveOrder.filledQuantity;
+      const fillQty = Math.min(remaining, availableQty);
+
+      this.applyFill(passiveOrder, fillQty, level.price);
+      level.totalQuantity -= fillQty;
+      fills.push({ order: passiveOrder, price: level.price, quantity: fillQty });
+      remaining -= fillQty;
+
+      if (passiveOrder.filledQuantity >= passiveOrder.quantity) {
+        level.orders.shift();
+        this.orderIndex.delete(passiveOrder.id);
       }
     }
-    return { filled, remaining };
+
+    if (level.orders.length === 0) levels.delete(level.price);
+  }
+
+  private applyFill(order: Order, fillQty: number, fillPrice: number): void {
+    const previousFilled = order.filledQuantity;
+    const previousValue = order.averageFillPrice * previousFilled;
+    const newFilled = previousFilled + fillQty;
+
+    order.filledQuantity = newFilled;
+    order.averageFillPrice = (previousValue + fillPrice * fillQty) / newFilled;
+    order.status = newFilled >= order.quantity
+      ? OrderStatus.FILLED
+      : OrderStatus.PARTIALLY_FILLED;
   }
 
   getSnapshot(levels: number = 20) {
@@ -1620,11 +1629,22 @@ export class OrderBook {
       .slice(0, levels)
       .map((l) => ({ price: l.price, totalQuantity: l.totalQuantity }));
 
-    return { bids: sortedBids, asks: sortedAsks, spread: this.getSpread(), lastPrice: this.lastTradePrice };
+    return {
+      bids: sortedBids,
+      asks: sortedAsks,
+      spread: this.getSpread(),
+      lastTradePrice: this.lastTradePrice,
+      totalVolume: this.totalVolume,
+    };
   }
 
-  setLastTradePrice(price: number): void { this.lastTradePrice = price; }
-  addVolume(quantity: number): void { this.totalVolume += quantity; }
+  setLastTradePrice(price: number): void {
+    this.lastTradePrice = price;
+  }
+
+  addVolume(quantity: number): void {
+    this.totalVolume += quantity;
+  }
 }
 ```
 
@@ -1633,19 +1653,20 @@ export class OrderBook {
 ```typescript
 // src/matching-engine/matching-engine.ts
 
-import { OrderBook } from './order-book';
-import { Order, Trade, OrderSide, OrderType, OrderStatus, ContractType } from './types';
+import { OrderBook, BookFill } from './order-book';
+import { Order, Trade, OrderSide, OrderType, OrderStatus } from './types';
 import { v4 as uuidv4 } from 'uuid';
 
 export interface MatchResult {
   trades: Trade[];
   remainingOrder: Order | null;
+  remainingQuantity: number;
 }
 
 export class MatchingEngine {
   private orderBooks: Map<string, OrderBook> = new Map();
   private feeBps: number = 20; // 0.2% fee
-  private maxSlippage: number = 5;
+  private maxSlippage: number = 5; // price points
 
   getOrderBook(marketId: string): OrderBook {
     if (!this.orderBooks.has(marketId)) {
@@ -1656,7 +1677,6 @@ export class MatchingEngine {
 
   processOrder(order: Order): MatchResult {
     const orderBook = this.getOrderBook(order.marketId);
-    const trades: Trade[] = [];
 
     if (order.type === OrderType.MARKET) {
       return this.executeMarketOrder(order, orderBook);
@@ -1669,105 +1689,98 @@ export class MatchingEngine {
     const trades: Trade[] = [];
 
     if (order.side === OrderSide.BUY) {
-      while (order.filledQuantity < order.quantity && orderBook.canMatchBuy(order.price)) {
-        const matchPrice = orderBook.getBestAsk()!;
-        const { filled, remaining } = orderBook.fillFromAsks(
-          order.quantity - order.filledQuantity
-        );
-
-        for (const passiveOrder of filled) {
-          const fillQty = Math.min(
-            order.quantity - order.filledQuantity,
-            passiveOrder.quantity - passiveOrder.filledQuantity
-          );
-          const trade = this.createTrade(order, passiveOrder, matchPrice, fillQty);
-          trades.push(trade);
-          order.filledQuantity += fillQty;
-        }
-        if (remaining > 0) break;
-      }
+      const fills = orderBook.fillFromAsks(
+        order.quantity - order.filledQuantity,
+        order.price
+      );
+      trades.push(...this.createTradesFromFills(order, fills, OrderSide.BUY));
     } else {
-      while (order.filledQuantity < order.quantity && orderBook.canMatchSell(order.price)) {
-        const matchPrice = orderBook.getBestBid()!;
-        const { filled, remaining } = orderBook.fillFromBids(
-          order.quantity - order.filledQuantity
-        );
-
-        for (const passiveOrder of filled) {
-          const fillQty = Math.min(
-            order.quantity - order.filledQuantity,
-            passiveOrder.quantity - passiveOrder.filledQuantity
-          );
-          const trade = this.createTrade(passiveOrder, order, matchPrice, fillQty);
-          trades.push(trade);
-          order.filledQuantity += fillQty;
-        }
-        if (remaining > 0) break;
-      }
+      const fills = orderBook.fillFromBids(
+        order.quantity - order.filledQuantity,
+        order.price
+      );
+      trades.push(...this.createTradesFromFills(order, fills, OrderSide.SELL));
     }
 
     const remainingQty = order.quantity - order.filledQuantity;
     if (remainingQty > 0) {
+      order.status = order.filledQuantity > 0
+        ? OrderStatus.PARTIALLY_FILLED
+        : OrderStatus.OPEN;
       orderBook.addOrder(order);
-      order.status = OrderStatus.OPEN;
     } else {
       order.status = OrderStatus.FILLED;
     }
 
-    for (const trade of trades) {
-      orderBook.setLastTradePrice(trade.price);
-      orderBook.addVolume(trade.quantity);
-    }
+    this.recordMarketStats(orderBook, trades);
 
-    return { trades, remainingOrder: remainingQty > 0 ? order : null };
+    return {
+      trades,
+      remainingOrder: remainingQty > 0 ? order : null,
+      remainingQuantity: remainingQty,
+    };
   }
 
   private executeMarketOrder(order: Order, orderBook: OrderBook): MatchResult {
     const trades: Trade[] = [];
-    let remainingQty = order.quantity;
 
     if (order.side === OrderSide.BUY) {
-      while (remainingQty > 0 && orderBook.getBestAsk() !== null) {
-        const bestAsk = orderBook.getBestAsk()!;
-        if (bestAsk > order.price + this.maxSlippage) break;
-
-        const { filled } = orderBook.fillFromAsks(remainingQty);
-        for (const passiveOrder of filled) {
-          const fillQty = Math.min(remainingQty, passiveOrder.quantity - passiveOrder.filledQuantity);
-          const trade = this.createTrade(order, passiveOrder, bestAsk, fillQty);
-          trades.push(trade);
-          order.filledQuantity += fillQty;
-          remainingQty -= fillQty;
-        }
-      }
+      const maxAcceptablePrice = order.price + this.maxSlippage;
+      const fills = orderBook.fillFromAsks(order.quantity, maxAcceptablePrice);
+      trades.push(...this.createTradesFromFills(order, fills, OrderSide.BUY));
     } else {
-      while (remainingQty > 0 && orderBook.getBestBid() !== null) {
-        const bestBid = orderBook.getBestBid()!;
-        if (bestBid < order.price - this.maxSlippage) break;
-
-        const { filled } = orderBook.fillFromBids(remainingQty);
-        for (const passiveOrder of filled) {
-          const fillQty = Math.min(remainingQty, passiveOrder.quantity - passiveOrder.filledQuantity);
-          const trade = this.createTrade(passiveOrder, order, bestBid, fillQty);
-          trades.push(trade);
-          order.filledQuantity += fillQty;
-          remainingQty -= fillQty;
-        }
-      }
+      const minAcceptablePrice = order.price - this.maxSlippage;
+      const fills = orderBook.fillFromBids(order.quantity, minAcceptablePrice);
+      trades.push(...this.createTradesFromFills(order, fills, OrderSide.SELL));
     }
 
+    const remainingQty = order.quantity - order.filledQuantity;
     if (remainingQty > 0) {
-      order.status = OrderStatus.CANCELLED;
+      order.status = order.filledQuantity > 0
+        ? OrderStatus.PARTIALLY_FILLED
+        : OrderStatus.CANCELLED;
     } else {
       order.status = OrderStatus.FILLED;
     }
 
-    for (const trade of trades) {
-      orderBook.setLastTradePrice(trade.price);
-      orderBook.addVolume(trade.quantity);
+    this.recordMarketStats(orderBook, trades);
+
+    return {
+      trades,
+      remainingOrder: null, // market orders never rest on the book
+      remainingQuantity: remainingQty,
+    };
+  }
+
+  private createTradesFromFills(
+    activeOrder: Order,
+    fills: BookFill[],
+    activeSide: OrderSide
+  ): Trade[] {
+    const trades: Trade[] = [];
+
+    for (const fill of fills) {
+      this.applyFill(activeOrder, fill.quantity, fill.price);
+
+      const buyOrder = activeSide === OrderSide.BUY ? activeOrder : fill.order;
+      const sellOrder = activeSide === OrderSide.SELL ? activeOrder : fill.order;
+
+      trades.push(this.createTrade(buyOrder, sellOrder, fill.price, fill.quantity));
     }
 
-    return { trades, remainingOrder: remainingQty > 0 ? order : null };
+    return trades;
+  }
+
+  private applyFill(order: Order, fillQty: number, fillPrice: number): void {
+    const previousFilled = order.filledQuantity;
+    const previousValue = order.averageFillPrice * previousFilled;
+    const newFilled = previousFilled + fillQty;
+
+    order.filledQuantity = newFilled;
+    order.averageFillPrice = (previousValue + fillPrice * fillQty) / newFilled;
+    order.status = newFilled >= order.quantity
+      ? OrderStatus.FILLED
+      : OrderStatus.PARTIALLY_FILLED;
   }
 
   private createTrade(buyOrder: Order, sellOrder: Order, price: number, quantity: number): Trade {
@@ -1787,6 +1800,13 @@ export class MatchingEngine {
       sellerFee: fee,
       createdAt: new Date(),
     };
+  }
+
+  private recordMarketStats(orderBook: OrderBook, trades: Trade[]): void {
+    for (const trade of trades) {
+      orderBook.setLastTradePrice(trade.price);
+      orderBook.addVolume(trade.quantity);
+    }
   }
 
   cancelOrder(marketId: string, orderId: string): Order | null {
@@ -1839,41 +1859,101 @@ This is why the matching engine MUST be single-threaded per market. In Node.js, 
 
 ## 6.1 Redis Use Cases
 
-Redis serves five distinct purposes:
+Redis is not the source of truth for trades, orders, or balances. PostgreSQL is the durable source of truth, and the matching engine's in-memory `OrderBook` is the source of truth for active matching.
+
+Redis is used for data that must be **very fast**, **shared between app instances**, or **temporary**:
+- Very fast reads: latest order book snapshot, latest price, cached wallet view.
+- Fan-out: one matching engine event must reach many WebSocket servers.
+- Coordination: rate limits and short-lived locks need atomic operations.
+- Temporary state: connected sockets, sessions, and short-lived counters.
+
+Think of Redis as the system's shared low-latency notice board. Services write the latest state or event there so other services do not need to call each other directly.
+
+Redis serves five distinct purposes in this architecture:
 
 **1. ORDER BOOK CACHE**
-- Key: `orderbook:{marketId}`
-- Type: Hash
-- TTL: None (updated on every change)
-- Why: API servers can serve order book data without hitting the matching engine directly. Sub-millisecond reads.
+- Key: `orderbook:{marketId}` or `orderbook:{marketId}:{contractType}` if YES and NO books are stored separately.
+- Type: String containing the latest JSON snapshot from `OrderBook.getSnapshot()`.
+- TTL: None for active markets. Delete the key when the market is settled/archived.
+- Why: API servers and WebSocket gateways can serve the latest book without calling the matching engine directly.
+- Writer: Matching engine, after every accepted order, cancellation, or trade that changes the visible book.
+- Readers: REST API, WebSocket gateway, market page, admin dashboard.
+- Example value:
+
+```json
+{
+  "bids": [{ "price": 65, "totalQuantity": 100 }],
+  "asks": [{ "price": 68, "totalQuantity": 50 }],
+  "spread": 3,
+  "lastTradePrice": 66,
+  "totalVolume": 1000
+}
+```
+
+Important insight: Redis stores a **snapshot for readers**, not the real matching queue. The real queue must stay in the matching engine because matching needs exact FIFO order at each price level.
 
 **2. PUB/SUB FOR REAL-TIME EVENTS**
-- Channels: `market:{marketId}:trade`, `market:{marketId}:book`, `market:{marketId}:price`, `user:{userId}:wallet`
-- Flow: Matching Engine -> PUBLISH -> WebSocket Server -> SUBSCRIBE -> Broadcast to clients
-- Why: Multiple WebSocket servers need to share events.
+- Channels: `market:{marketId}:trade`, `market:{marketId}:orderbook`, `market:{marketId}:price`, `user:{userId}:wallet`
+- Flow: Matching Engine -> Redis publish -> WebSocket gateways -> Socket.IO rooms.
+- Why: Multiple WebSocket servers need to broadcast the same trade/book/wallet events to their connected clients.
+- Writer: Matching engine or order service publishes events after state changes.
+- Readers: WebSocket gateway instances subscribe and emit to connected clients.
+- Example:
+  - Trade happens on WebSocket Server A.
+  - User watching the same market is connected to WebSocket Server B.
+  - Redis Pub/Sub lets Server B hear about the trade instantly.
+
+Important insight: Redis Pub/Sub is **fire-and-forget**. If a WebSocket server is down, it misses messages. That is acceptable for live UI updates because a reconnecting client can fetch the latest snapshot from `orderbook:{marketId}` and recent trades from PostgreSQL.
 
 **3. RATE LIMITING**
 - Key: `ratelimit:{userId}:{endpoint}`
 - Type: String (counter)
-- Algorithm: `INCR` + `EXPIRE` for fixed window
-- Why: Atomic increment operations. No race conditions.
+- Algorithm: `INCR`; set `EXPIRE` only when the counter is first created.
+- Why: Atomic increment operations prevent race conditions between parallel API requests.
+- Writer/reader: API server checks and increments before processing sensitive endpoints.
+- Example: `ratelimit:user-123:place_order = 17`, expires after 60 seconds.
+
+Why Redis is good here: `INCR` is atomic. If the same user sends 10 requests at the same millisecond, Redis still increments the counter one request at a time.
+
+Important insight: set `EXPIRE` only when the key is first created. If you call `EXPIRE` on every request, a busy user can keep extending the window forever.
 
 **4. SESSION / CONNECTION TRACKING**
 - Key: `ws:connections:{userId}`
 - Type: Set with socket IDs as members
+- TTL: Refresh while the user is connected; remove socket IDs on disconnect.
 - Why: Track which users are connected across WebSocket instances.
+- Writer: WebSocket gateway adds socket ID on connect and removes it on disconnect.
+- Readers: Notification service, presence service, admin tools.
+- Example: `SMEMBERS ws:connections:user-123` returns all active socket IDs for that user.
 
-**5. DISTRIBUTED LOCKS**
+Important insight: one user can have many sockets: mobile app, browser tab, second browser tab, etc. A Redis Set naturally handles many connections without duplicates.
+
+**5. DISTRIBUTED LOCKS** : Way of saying one server/process is allowed to do this task right now, and others should not. Used for market settlement, maintenance jobs, where many workers runs simultaneously.
 - Key: `lock:market:{marketId}`
-- TTL: 5 seconds (auto-expire if holder crashes)
-- Why: Ensure only one process settles a market at a time.
+- Type: String token created with `SET key token PX ttl NX` 
+- TTL: Always required, usually 5-30 seconds depending on the operation.
+- Why: Ensure only one process settles a market or runs a market-level maintenance job at a time.
+- Writer/reader: The worker that wants to run the protected operation.
+- Example: `SET lock:market:market-abc123 token PX 30000 NX`
+
+Important insight: locks must be released only by the process that acquired them. Store a random token as the lock value and delete the key only if the token matches. This prevents Worker A from accidentally deleting Worker B's lock after Worker A's old lock expired.
 
 ## 6.2 Redis Schema Design
 
-**KEY NAMING CONVENTION:** `{namespace}:{entity}:{identifier}:{attribute}`
+Redis is a key-value database, so naming keys clearly matters. Good key names make debugging easy and prevent accidental collisions.
+
+**KEY NAMING CONVENTION:** `{namespace}:{entity-or-id}:{attribute}`
+
+Rules:
+- Put the broad category first: `orderbook`, `market`, `user`, `ratelimit`, `lock`.
+- Put the unique identifier near the middle: market ID, user ID, endpoint name.
+- Put the specific attribute last: `wallet`, `meta`, `current`, `place_order`.
+- Keep separators consistent with `:`.
+- Do not store large unbounded objects under one key unless you control their size.
 
 Examples:
-- `orderbook:market-abc123` - Order book data
+- `orderbook:market-abc123` - Latest order book snapshot for a market
+- `orderbook:market-abc123:yes` - Latest order book snapshot for one contract type, if books are separated by contract
 - `market:market-abc123:meta` - Market metadata cache
 - `price:market-abc123:current` - Current price
 - `user:user-123:wallet` - User wallet cache
@@ -1881,15 +1961,55 @@ Examples:
 - `ws:connections:user-123` - WebSocket connections
 - `lock:market:market-abc123` - Distributed lock
 
+**WHAT EACH KEY SHOULD CONTAIN:**
+
+| Key pattern | Redis type | Owner | Purpose |
+|---|---|---|---|
+| `orderbook:{marketId}` | String JSON | Matching engine | Latest public book snapshot |
+| `market:{marketId}:meta` | String JSON | Market service | Cached title, status, expiry, category |
+| `price:{marketId}:current` | String or Hash | Matching engine | Latest traded price / yes-no price display |
+| `user:{userId}:wallet` | String JSON | Wallet service | Fast read model of available/locked balances |
+| `ratelimit:{userId}:{endpoint}` | String counter | API server | Request count inside current window |
+| `ws:connections:{userId}` | Set | WebSocket gateway | Active socket IDs for this user |
+| `lock:market:{marketId}` | String token | Worker/service | Short-lived operation ownership |
+
+**WRITE POLICY:**
+- Cache writes should happen after the source-of-truth state changes successfully.
+- For order books, update Redis after the in-memory book changes.
+- For wallets, update Redis after the database transaction commits.
+- For trade events, publish after the trade object has been created and the book state has been updated.
+
+This avoids showing users a state that never actually committed.
+
 **TTL STRATEGY:**
-- No TTL: orderbook:*, user:*:wallet, lock:* (updated on every change)
-- Short TTL (5-60s): market:*:meta, price:*:current
+- No TTL while active: orderbook:*, user:*:wallet
+- Short TTL (5-60s): market:*:meta, price:*:current, ws:connections:*
 - Medium TTL (5-15min): user:*:positions, analytics:*
 - Long TTL (1 hour): ratelimit:*, session:*
+- Lock TTL: lock:* must always have a short TTL set with `PX`
+
+How to choose TTL:
+- No TTL for active state that must remain available until explicitly replaced or deleted.
+- Short TTL for data that changes often and can be reloaded cheaply.
+- Medium TTL for expensive derived data that can be slightly stale.
+- Long TTL for user/session/security state where the product expects persistence.
+- Very short TTL for locks because a crashed process must not block the system forever.
+
+Common beginner mistake: using TTL as a cleanup tool for important active data. Do not let Redis silently delete active order books or wallet caches. Delete them deliberately when the market closes or the user cache is invalidated.
 
 **MEMORY MANAGEMENT:**
-- Max memory policy: `allkeys-lru` (evict least recently used)
-- Estimated: ~25MB for 10K users. Redis with 256MB is more than sufficient.
+- Preferred max memory policy: `noeviction` for financial/trading services, with alerts before memory is exhausted.
+- If using Redis only for disposable caches, `volatile-lru` is acceptable because it evicts only keys with TTL.
+- Avoid `allkeys-lru` for this system because it can evict active order books, wallet caches, or lock keys.
+- Estimated: order book snapshots and wallet caches are small, but size Redis from observed production key counts and snapshot sizes, not from fixed guesses.
+
+**FAILURE BEHAVIOR:**
+- If Redis cache is down, API servers can fall back to PostgreSQL for slower reads.
+- If Redis Pub/Sub is down, live updates pause, but the matching engine should still protect correctness.
+- If Redis locks are down, settlement/maintenance workers should fail closed and retry later.
+- If Redis rate limiting is down, choose a conservative fallback: reject sensitive requests or apply in-process emergency limits.
+
+Correctness rule: Redis should improve speed and coordination, but the system should not depend on Redis as the only durable record of money, orders, or trades.
 
 ## 6.3 Redis Pub/Sub Implementation
 
@@ -1897,6 +2017,7 @@ Examples:
 // src/redis/pubsub.service.ts
 import { Injectable } from '@nestjs/common';
 import Redis from 'ioredis';
+import { randomUUID } from 'crypto';
 
 @Injectable()
 export class PubSubService {
@@ -1916,25 +2037,39 @@ export class PubSubService {
   }
 
   async publishBookUpdate(marketId: string, snapshot: any): Promise<void> {
-    const channel = `market:${marketId}:book`;
+    const channel = `market:${marketId}:orderbook`;
     await this.publisher.publish(channel, JSON.stringify({
-      event: 'book_update', marketId, data: snapshot, timestamp: Date.now(),
+      event: 'orderbook', marketId, data: snapshot, timestamp: Date.now(),
     }));
+  }
+
+  async cacheOrderBook(marketId: string, snapshot: any, contractType?: string): Promise<void> {
+    const key = contractType
+      ? `orderbook:${marketId}:${contractType}`
+      : `orderbook:${marketId}`;
+    await this.publisher.set(key, JSON.stringify(snapshot));
+  }
+
+  async getCachedOrderBook(marketId: string, contractType?: string): Promise<any | null> {
+    const key = contractType
+      ? `orderbook:${marketId}:${contractType}`
+      : `orderbook:${marketId}`;
+    const value = await this.publisher.get(key);
+    return value ? JSON.parse(value) : null;
   }
 
   async checkRateLimit(key: string, limit: number, windowSeconds: number): Promise<{ allowed: boolean; remaining: number }> {
     const redisKey = `ratelimit:${key}`;
-    const pipeline = this.publisher.pipeline();
-    pipeline.incr(redisKey);
-    pipeline.expire(redisKey, windowSeconds);
-    const results = await pipeline.exec();
-    const count = results[0][1] as number;
+    const count = await this.publisher.incr(redisKey);
+    if (count === 1) {
+      await this.publisher.expire(redisKey, windowSeconds);
+    }
     return { allowed: count <= limit, remaining: Math.max(0, limit - count) };
   }
 
   async acquireLock(key: string, ttlMs: number = 5000): Promise<string | null> {
     const redisKey = `lock:${key}`;
-    const token = `${Date.now()}-${Math.random()}`;
+    const token = randomUUID();
     const result = await this.publisher.set(redisKey, token, 'PX', ttlMs, 'NX');
     return result === 'OK' ? token : null;
   }
@@ -1949,21 +2084,28 @@ export class PubSubService {
 
 ## 6.4 Redis Sorted Sets for Order Books (Alternative)
 
-For production-scale, Redis Sorted Sets work well:
+Redis Sorted Sets are useful for a **price-level read model** of the book, but they should not replace the in-memory matching engine unless you also preserve FIFO order and make all operations atomic.
 
 ```
 KEY: orderbook:asks:{marketId}
 TYPE: Sorted Set
-SCORE: price (ascending)
-VALUE: "{orderId}:{quantity}:{userId}"
+SCORE: price
+MEMBER: price
+
+KEY: orderbook:level:{marketId}:ask:{price}
+TYPE: String or Hash
+VALUE: total remaining quantity at that price
 
 Commands:
-ZADD orderbook:asks:market-abc 68 "order-1:100:user-1"
+ZADD orderbook:asks:market-abc 68 68
+SET orderbook:level:market-abc:ask:68 100
 ZRANGE orderbook:asks:market-abc 0 0  (get best ask)
-ZRANGE orderbook:asks:market-abc 0 9 WITHSCORES  (top 10)
-ZREM orderbook:asks:market-abc "order-1:100:user-1"  (remove filled)
+ZRANGE orderbook:asks:market-abc 0 9  (top 10 ask prices)
+ZREM orderbook:asks:market-abc 68  (remove price level after quantity becomes zero)
 
-Best approach: In-memory order book in matching engine (fastest) + Redis sorted set as backup/cache.
+Important: price-level sorted sets are good for displaying the book, but they are not enough for matching. Matching also needs the FIFO queue of individual orders at each price. You can model that with Redis lists per price level plus Lua scripts, but that adds complexity and latency. For this guide, keep FIFO queues in memory as shown in section 5.3. Use Redis for snapshots, fan-out, rate limits, and locks.
+
+Best approach: in-memory order book in the matching engine as source of truth + Redis JSON snapshot/cache for readers.
 ```
 
 ---
