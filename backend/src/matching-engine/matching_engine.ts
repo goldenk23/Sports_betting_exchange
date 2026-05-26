@@ -1,6 +1,6 @@
 import { OrderBook, BookFill } from './order-book';
 import { Order, Trade, OrderSide, OrderType, OrderStatus } from './types';
-import { v4 as uuidv4 } from 'uuid';
+import { randomUUID } from 'crypto';
 
 export interface MatchResult {
   trades: Trade[];
@@ -131,7 +131,7 @@ export class MatchingEngine {
   private createTrade(buyOrder: Order, sellOrder: Order, price: number, quantity: number): Trade {
     const fee = (price * quantity * this.feeBps) / 10000;
     return {
-      id: uuidv4(),
+      id: randomUUID(),
       marketId: buyOrder.marketId,
       buyOrderId: buyOrder.id,
       sellOrderId: sellOrder.id,
