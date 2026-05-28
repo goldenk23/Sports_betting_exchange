@@ -506,8 +506,11 @@ CREATE TABLE orders (
     quantity INTEGER NOT NULL CHECK (quantity > 0),
     filled_quantity INTEGER DEFAULT 0 CHECK (filled_quantity >= 0),
     status VARCHAR(50) DEFAULT 'pending',
+    idempotency_key VARCHAR(255),
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    -- PRODUCTION FIX: Prevent duplicate orders with same idempotency key
+    UNIQUE(user_id, idempotency_key)
 );
 
 CREATE INDEX idx_orders_user_id ON orders(user_id);
@@ -517,6 +520,10 @@ CREATE INDEX idx_orders_created_at ON orders(created_at);
 -- Composite indexes for common queries
 CREATE INDEX idx_orders_user_market ON orders(user_id, market_id);
 CREATE INDEX idx_orders_market_status ON orders(market_id, status);
+-- PRODUCTION FIX: Index for matching engine performance
+CREATE INDEX idx_orders_matching ON orders(market_id, contract_type, side, price, status) 
+  WHERE status IN ('pending', 'partial');
+CREATE INDEX idx_orders_idempotency ON orders(user_id, idempotency_key) WHERE idempotency_key IS NOT NULL;
 
 -- ============================================
 -- 6. TRADES TABLE
@@ -531,7 +538,10 @@ CREATE TABLE trades (
     contract_type VARCHAR(10) NOT NULL,
     price DECIMAL(5,2) NOT NULL,
     quantity INTEGER NOT NULL,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    -- PRODUCTION FIX: Prevent self-trading
+    CHECK (buyer_id != seller_id),
+    CHECK (buy_order_id != sell_order_id)
 );
 
 CREATE INDEX idx_trades_market_id ON trades(market_id);
@@ -1143,7 +1153,13 @@ export class MatchingEngine {
   private orderBooks: Map<string, Map<ContractType, OrderBook>> = new Map();
   
   // Mutex locks per market to prevent race conditions
-  private marketLocks: Map<string, Promise<any>> = new Map();
+  // PRODUCTION FIX: Proper queue-based locking to prevent race conditions
+  private marketLocks: Map<string, Promise<void>> = new Map();
+  private marketLockResolvers: Map<string, () => void> = new Map();
+  
+  // PRODUCTION FIX: Track order book persistence for crash recovery
+  private persistenceEnabled: boolean = false;
+  private persistenceCallback?: (marketId: string, orderBook: any) => Promise<void>;
 
   /**
    * Process an incoming order
@@ -1285,34 +1301,85 @@ export class MatchingEngine {
     return Array.from(this.orderBooks.keys());
   }
 
-  // ============================================
-  // CONCURRENCY CONTROL
-  // ============================================
-
   /**
-   * Acquire lock for a market
+   * PRODUCTION FIX: Enable order book persistence for crash recovery
    */
-  private async acquireLock(marketId: string): Promise<void> {
-    while (this.marketLocks.has(marketId)) {
-      await this.marketLocks.get(marketId);
-    }
-    
-    let releaseLock: () => void;
-    const lockPromise = new Promise<void>((resolve) => {
-      releaseLock = resolve;
-    });
-    
-    this.marketLocks.set(marketId, lockPromise);
+  enablePersistence(callback: (marketId: string, orderBook: any) => Promise<void>): void {
+    this.persistenceEnabled = true;
+    this.persistenceCallback = callback;
   }
 
   /**
-   * Release lock for a market
+   * PRODUCTION FIX: Persist order book to external storage
+   */
+  private async persistOrderBook(marketId: string): Promise<void> {
+    if (this.persistenceEnabled && this.persistenceCallback) {
+      const orderBook = this.getOrderBook(marketId);
+      await this.persistenceCallback(marketId, orderBook);
+    }
+  }
+
+  /**
+   * PRODUCTION FIX: Restore order books from persistence
+   */
+  async restoreOrderBooks(persistedData: Map<string, any>): Promise<void> {
+    for (const [marketId, data] of persistedData.entries()) {
+      // Restore YES contract orders
+      if (data.YES) {
+        const yesBook = this.getOrCreateOrderBook(marketId, 'YES');
+        for (const order of [...data.YES.bids, ...data.YES.asks]) {
+          yesBook.addOrder(order);
+        }
+      }
+      // Restore NO contract orders
+      if (data.NO) {
+        const noBook = this.getOrCreateOrderBook(marketId, 'NO');
+        for (const order of [...data.NO.bids, ...data.NO.asks]) {
+          noBook.addOrder(order);
+        }
+      }
+    }
+  }
+
+  // ============================================
+  // CONCURRENCY CONTROL - PRODUCTION FIX
+  // ============================================
+
+  /**
+   * Acquire lock for a market using proper queue-based locking.
+   * PRODUCTION FIX: Eliminates race condition from busy-wait loop.
+   * Each caller gets added to a queue and waits for their turn.
+   */
+  private async acquireLock(marketId: string): Promise<void> {
+    // If there's an existing lock, wait for it
+    const existingLock = this.marketLocks.get(marketId);
+    if (existingLock) {
+      await existingLock;
+      // Recursively try to acquire after waiting
+      return this.acquireLock(marketId);
+    }
+
+    // Create a new lock promise and store both the promise and its resolver
+    let resolver: () => void;
+    const lockPromise = new Promise<void>((resolve) => {
+      resolver = resolve;
+    });
+
+    this.marketLocks.set(marketId, lockPromise);
+    this.marketLockResolvers.set(marketId, resolver!);
+  }
+
+  /**
+   * Release lock for a market.
+   * PRODUCTION FIX: Properly resolves the promise to unblock waiting callers.
    */
   private releaseLock(marketId: string): void {
-    const lockPromise = this.marketLocks.get(marketId);
-    if (lockPromise) {
-      this.marketLocks.delete(marketId);
+    const resolver = this.marketLockResolvers.get(marketId);
+    if (resolver) {
+      resolver(); // Unblock the next caller waiting for this lock
     }
+    this.marketLocks.delete(marketId);
+    this.marketLockResolvers.delete(marketId);
   }
 
   // ============================================
@@ -2614,15 +2681,30 @@ WalletModule,
 
 ---
 
-## Step 2.9: Create Wallet Service (COMPLETE IMPLEMENTATION)
+## Step 2.9: Create Wallet Service (CANONICAL IMPLEMENTATION)
 
-**Time**: 4 hours  
+**Time**: 3 hours  
 **Dependencies**: Step 2.8 (Wallet entities created)
 
 ### Purpose
-Implement complete wallet service with deposit, withdrawal, locking, and settlement.
+Implement the complete wallet service: deposit, withdrawal, fund locking, unlocking,
+trade settlement, and market-settlement credits. All mutations use pessimistic row
+locking and are wrapped in atomic transactions.
+
+### Balance Model
+
+```
+  wallet.balance       = funds currently available to spend
+  wallet.lockedBalance = funds reserved for open orders
+  total deposited      = wallet.balance + wallet.lockedBalance
+```
+
+When an order is placed, `amount` moves **from** `balance` **into** `lockedBalance`.
+When the order fills, the buyer's `lockedBalance` is decremented (spent).
+When the order is cancelled, the amount moves back from `lockedBalance` into `balance`.
 
 ### Files to Create
+
 
 **File**: `backend/src/wallet/dto/deposit.dto.ts`
 
@@ -2653,13 +2735,30 @@ export class WithdrawDto {
 **File**: `backend/src/wallet/wallet.service.ts`
 
 ```typescript
-import { Injectable, NotFoundException, BadRequestException, Logger } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+  Logger,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, EntityManager } from 'typeorm';
 import { Wallet } from './entities/wallet.entity';
 import { Transaction } from './entities/transaction.entity';
 import { TRANSACTION_TYPES } from '../common/constants';
 
+/**
+ * WalletService manages user funds with full ACID guarantees.
+ *
+ * Balance model:
+ *   wallet.balance       = funds available to spend RIGHT NOW
+ *   wallet.lockedBalance = funds reserved for open orders
+ *   total held           = wallet.balance + wallet.lockedBalance
+ *
+ * All mutating methods accept an optional EntityManager so they can
+ * participate in an outer transaction (e.g., order placement).
+ * When no manager is supplied they open their own transaction.
+ */
 @Injectable()
 export class WalletService {
   private readonly logger = new Logger(WalletService.name);
@@ -2671,12 +2770,16 @@ export class WalletService {
     private transactionRepository: Repository<Transaction>,
   ) {}
 
+  // ============================================
+  // READ
+  // ============================================
+
   /**
-   * Get wallet for a user
+   * Get wallet for a user (read-only, no lock needed).
    */
   async getWallet(userId: string): Promise<Wallet> {
     const wallet = await this.walletRepository.findOne({ where: { userId } });
-    
+
     if (!wallet) {
       this.logger.error(`Wallet not found for user: ${userId}`);
       throw new NotFoundException('Wallet not found');
@@ -2686,240 +2789,12 @@ export class WalletService {
   }
 
   /**
-   * Deposit funds (simulated - in production, integrate payment gateway)
+   * Get transaction history for a user.
    */
-  async deposit(userId: string, amount: number): Promise<Wallet> {
-    const wallet = await this.walletRepository.findOne({
-      where: { userId },
-      lock: { mode: 'pessimistic_write' },
-    });
-
-    if (!wallet) {
-      throw new NotFoundException('Wallet not found');
-    }
-
-    const balanceBefore = Number(wallet.balance);
-    wallet.balance = balanceBefore + amount;
-
-    await this.walletRepository.save(wallet);
-
-    // Create transaction record
-    await this.createTransaction({
-      userId,
-      type: TRANSACTION_TYPES.DEPOSIT,
-      amount,
-      balanceBefore,
-      balanceAfter: Number(wallet.balance),
-      referenceId: null,
-      metadata: { method: 'simulated' },
-    });
-
-    this.logger.log(`Deposit: User ${userId} deposited ₹${amount}`);
-
-    return wallet;
-  }
-
-  /**
-   * Withdraw funds
-   */
-  async withdraw(userId: string, amount: number): Promise<Wallet> {
-    const wallet = await this.walletRepository.findOne({
-      where: { userId },
-      lock: { mode: 'pessimistic_write' },
-    });
-
-    if (!wallet) {
-      throw new NotFoundException('Wallet not found');
-    }
-
-    const availableBalance = Number(wallet.balance) - Number(wallet.lockedBalance);
-
-    if (availableBalance < amount) {
-      throw new BadRequestException('Insufficient available balance');
-    }
-
-    const balanceBefore = Number(wallet.balance);
-    wallet.balance = balanceBefore - amount;
-
-    await this.walletRepository.save(wallet);
-
-    // Create transaction record
-    await this.createTransaction({
-      userId,
-      type: TRANSACTION_TYPES.WITHDRAWAL,
-      amount: -amount,
-      balanceBefore,
-      balanceAfter: Number(wallet.balance),
-      referenceId: null,
-      metadata: { method: 'simulated' },
-    });
-
-    this.logger.log(`Withdrawal: User ${userId} withdrew ₹${amount}`);
-
-    return wallet;
-  }
-
-  /**
-   * Lock funds for an order (called within transaction)
-   */
-  async lockFunds(
+  async getTransactions(
     userId: string,
-    amount: number,
-    referenceId: string,
-    manager?: EntityManager,
-  ): Promise<void> {
-    const repo = manager ? manager.getRepository(Wallet) : this.walletRepository;
-
-    const wallet = await repo.findOne({
-      where: { userId },
-      lock: { mode: 'pessimistic_write' },
-    });
-
-    if (!wallet) {
-      throw new NotFoundException('Wallet not found');
-    }
-
-    const availableBalance = Number(wallet.balance) - Number(wallet.lockedBalance);
-
-    if (availableBalance < amount) {
-      throw new BadRequestException(
-        `Insufficient balance. Available: ₹${availableBalance.toFixed(2)}, Required: ₹${amount.toFixed(2)}`
-      );
-    }
-
-    wallet.lockedBalance = Number(wallet.lockedBalance) + amount;
-    await repo.save(wallet);
-
-    // Create transaction record
-    await this.createTransaction(
-      {
-        userId,
-        type: TRANSACTION_TYPES.ORDER_LOCK,
-        amount: -amount,
-        balanceBefore: Number(wallet.balance),
-        balanceAfter: Number(wallet.balance),
-        referenceId,
-        metadata: { lockedBalance: Number(wallet.lockedBalance) },
-      },
-      manager,
-    );
-
-    this.logger.debug(`Locked ₹${amount} for user ${userId}`);
-  }
-
-  /**
-   * Unlock funds (order cancelled)
-   */
-  async unlockFunds(
-    userId: string,
-    amount: number,
-    referenceId: string,
-    manager?: EntityManager,
-  ): Promise<void> {
-    const repo = manager ? manager.getRepository(Wallet) : this.walletRepository;
-
-    const wallet = await repo.findOne({
-      where: { userId },
-      lock: { mode: 'pessimistic_write' },
-    });
-
-    if (!wallet) {
-      throw new NotFoundException('Wallet not found');
-    }
-
-    wallet.lockedBalance = Math.max(0, Number(wallet.lockedBalance) - amount);
-    await repo.save(wallet);
-
-    // Create transaction record
-    await this.createTransaction(
-      {
-        userId,
-        type: TRANSACTION_TYPES.ORDER_UNLOCK,
-        amount,
-        balanceBefore: Number(wallet.balance),
-        balanceAfter: Number(wallet.balance),
-        referenceId,
-        metadata: { lockedBalance: Number(wallet.lockedBalance) },
-      },
-      manager,
-    );
-
-    this.logger.debug(`Unlocked ₹${amount} for user ${userId}`);
-  }
-
-  /**
-   * Settle trade between buyer and seller
-   */
-  async settleTrade(
-    manager: EntityManager,
-    buyerId: string,
-    sellerId: string,
-    amount: number,
-    fee: number,
-    tradeId: string,
-  ): Promise<void> {
-    // Deduct from buyer's locked balance
-    const buyerWallet = await manager.findOne(Wallet, {
-      where: { userId: buyerId },
-      lock: { mode: 'pessimistic_write' },
-    });
-
-    if (!buyerWallet) {
-      throw new NotFoundException('Buyer wallet not found');
-    }
-
-    buyerWallet.balance = Number(buyerWallet.balance) - amount - fee;
-    buyerWallet.lockedBalance = Math.max(0, Number(buyerWallet.lockedBalance) - amount - fee);
-    await manager.save(buyerWallet);
-
-    // Add to seller's balance (minus fee)
-    const sellerWallet = await manager.findOne(Wallet, {
-      where: { userId: sellerId },
-      lock: { mode: 'pessimistic_write' },
-    });
-
-    if (!sellerWallet) {
-      throw new NotFoundException('Seller wallet not found');
-    }
-
-    const sellerAmount = amount - fee;
-    sellerWallet.balance = Number(sellerWallet.balance) + sellerAmount;
-    await manager.save(sellerWallet);
-
-    // Create transaction records
-    await this.createTransaction(
-      {
-        userId: buyerId,
-        type: TRANSACTION_TYPES.TRADE_SETTLEMENT,
-        amount: -(amount + fee),
-        balanceBefore: Number(buyerWallet.balance) + amount + fee,
-        balanceAfter: Number(buyerWallet.balance),
-        referenceId: tradeId,
-        metadata: { role: 'buyer', fee },
-      },
-      manager,
-    );
-
-    await this.createTransaction(
-      {
-        userId: sellerId,
-        type: TRANSACTION_TYPES.TRADE_SETTLEMENT,
-        amount: sellerAmount,
-        balanceBefore: Number(sellerWallet.balance) - sellerAmount,
-        balanceAfter: Number(sellerWallet.balance),
-        referenceId: tradeId,
-        metadata: { role: 'seller', fee },
-      },
-      manager,
-    );
-
-    this.logger.log(`Trade settled: ${tradeId} - Buyer: ${buyerId}, Seller: ${sellerId}, Amount: ₹${amount}`);
-  }
-
-  /**
-   * Get transaction history
-   */
-  async getTransactions(userId: string, limit: number = 50): Promise<Transaction[]> {
+    limit: number = 50,
+  ): Promise<Transaction[]> {
     return await this.transactionRepository.find({
       where: { userId },
       order: { createdAt: 'DESC' },
@@ -2927,8 +2802,392 @@ export class WalletService {
     });
   }
 
+  // ============================================
+  // USER-FACING MUTATIONS
+  // ============================================
+
   /**
-   * Create transaction record
+   * Deposit funds (simulated — integrate a payment gateway in production).
+   * Atomically updates balance and writes an audit record.
+   */
+  async deposit(userId: string, amount: number): Promise<Wallet> {
+    if (amount <= 0) {
+      throw new BadRequestException('Deposit amount must be positive');
+    }
+
+    return await this.walletRepository.manager.transaction(async (manager) => {
+      const wallet = await manager.findOne(Wallet, {
+        where: { userId },
+        lock: { mode: 'pessimistic_write' },
+      });
+
+      if (!wallet) throw new NotFoundException('Wallet not found');
+
+      const balanceBefore = Number(wallet.balance);
+      const balanceAfter  = balanceBefore + amount;
+
+      wallet.balance = balanceAfter;
+      await manager.save(wallet);
+
+      await this.createTransaction(
+        {
+          userId,
+          type: TRANSACTION_TYPES.DEPOSIT,
+          amount,
+          balanceBefore,
+          balanceAfter,
+          referenceId: null,
+          metadata: { method: 'simulated' },
+        },
+        manager,
+      );
+
+      this.logger.log(`Deposit: User ${userId} +₹${amount}`);
+      return wallet;
+    });
+  }
+
+  /**
+   * Withdraw available (unlocked) funds.
+   * Atomically decrements balance and writes an audit record.
+   */
+  async withdraw(userId: string, amount: number): Promise<Wallet> {
+    if (amount <= 0) {
+      throw new BadRequestException('Withdrawal amount must be positive');
+    }
+
+    return await this.walletRepository.manager.transaction(async (manager) => {
+      const wallet = await manager.findOne(Wallet, {
+        where: { userId },
+        lock: { mode: 'pessimistic_write' },
+      });
+
+      if (!wallet) throw new NotFoundException('Wallet not found');
+
+      // wallet.balance already excludes locked funds (they were moved out at lock time)
+      const available = Number(wallet.balance);
+
+      if (available < amount) {
+        throw new BadRequestException(
+          `Insufficient available balance. Available: ₹${available.toFixed(2)}, ` +
+          `Required: ₹${amount.toFixed(2)}`,
+        );
+      }
+
+      const balanceBefore = available;
+      wallet.balance = balanceBefore - amount;
+      await manager.save(wallet);
+
+      await this.createTransaction(
+        {
+          userId,
+          type: TRANSACTION_TYPES.WITHDRAWAL,
+          amount: -amount,
+          balanceBefore,
+          balanceAfter: Number(wallet.balance),
+          referenceId: null,
+          metadata: { method: 'simulated' },
+        },
+        manager,
+      );
+
+      this.logger.log(`Withdrawal: User ${userId} -₹${amount}`);
+      return wallet;
+    });
+  }
+
+  // ============================================
+  // ORDER-LIFECYCLE MUTATIONS
+  // ============================================
+
+  /**
+   * Lock funds for a pending order.
+   *
+   * Moves `amount` from `balance` → `lockedBalance`.
+   * Available balance decreases immediately so the user cannot
+   * double-spend reserved funds.
+   *
+   * Accepts an optional EntityManager to participate in the
+   * caller's outer transaction (e.g., the order-placement flow).
+   * When no manager is provided, opens its own transaction.
+   */
+  async lockFunds(
+    userId: string,
+    amount: number,
+    referenceId: string,
+    manager?: EntityManager,
+  ): Promise<void> {
+    if (amount <= 0) {
+      throw new BadRequestException('Lock amount must be positive');
+    }
+
+    const execute = async (em: EntityManager) => {
+      const wallet = await em.findOne(Wallet, {
+        where: { userId },
+        lock: { mode: 'pessimistic_write' },
+      });
+
+      if (!wallet) throw new NotFoundException('Wallet not found');
+
+      const available = Number(wallet.balance);
+
+      if (available < amount) {
+        throw new BadRequestException(
+          `Insufficient balance. Available: ₹${available.toFixed(2)}, ` +
+          `Required: ₹${amount.toFixed(2)}`,
+        );
+      }
+
+      const balanceBefore = available;
+
+      // Move from available balance into the locked bucket
+      wallet.balance       = balanceBefore - amount;
+      wallet.lockedBalance = Number(wallet.lockedBalance) + amount;
+
+      await em.save(wallet);
+
+      await this.createTransaction(
+        {
+          userId,
+          type: TRANSACTION_TYPES.ORDER_LOCK,
+          amount: -amount,
+          balanceBefore,
+          balanceAfter: Number(wallet.balance),
+          referenceId,
+          metadata: { lockedBalance: Number(wallet.lockedBalance) },
+        },
+        em,
+      );
+
+      this.logger.debug(`Locked ₹${amount} for user ${userId} (ref: ${referenceId})`);
+    };
+
+    // Reuse caller's transaction if provided; otherwise open a new one
+    if (manager) {
+      await execute(manager);
+    } else {
+      await this.walletRepository.manager.transaction(execute);
+    }
+  }
+
+  /**
+   * Unlock funds when an order is cancelled.
+   *
+   * Reverses lockFunds: moves `amount` from `lockedBalance` back to `balance`.
+   * Accepts an optional EntityManager for transactional composability.
+   */
+  async unlockFunds(
+    userId: string,
+    amount: number,
+    referenceId: string,
+    manager?: EntityManager,
+  ): Promise<void> {
+    if (amount <= 0) {
+      throw new BadRequestException('Unlock amount must be positive');
+    }
+
+    const execute = async (em: EntityManager) => {
+      const wallet = await em.findOne(Wallet, {
+        where: { userId },
+        lock: { mode: 'pessimistic_write' },
+      });
+
+      if (!wallet) throw new NotFoundException('Wallet not found');
+
+      const locked = Number(wallet.lockedBalance);
+
+      if (locked < amount) {
+        throw new BadRequestException(
+          `Insufficient locked balance. Locked: ₹${locked.toFixed(2)}, ` +
+          `Requested: ₹${amount.toFixed(2)}`,
+        );
+      }
+
+      const balanceBefore = Number(wallet.balance);
+
+      // Return funds from locked bucket to available balance
+      wallet.lockedBalance = locked - amount;
+      wallet.balance       = balanceBefore + amount;
+
+      await em.save(wallet);
+
+      await this.createTransaction(
+        {
+          userId,
+          type: TRANSACTION_TYPES.ORDER_UNLOCK,
+          amount,
+          balanceBefore,
+          balanceAfter: Number(wallet.balance),
+          referenceId,
+          metadata: { lockedBalance: Number(wallet.lockedBalance) },
+        },
+        em,
+      );
+
+      this.logger.debug(`Unlocked ₹${amount} for user ${userId} (ref: ${referenceId})`);
+    };
+
+    if (manager) {
+      await execute(manager);
+    } else {
+      await this.walletRepository.manager.transaction(execute);
+    }
+  }
+
+  // ============================================
+  // SETTLEMENT MUTATIONS (require EntityManager)
+  // ============================================
+
+  /**
+   * Settle an executed trade between buyer and seller.
+   * MUST be called inside an existing transaction.
+   *
+   * Settlement flow:
+   *   Buyer  : lockedBalance -= tradeAmount
+   *            (balance was already decremented when funds were locked)
+   *   Seller : lockedBalance -= tradeAmount
+   *            balance       += (tradeAmount - fee)
+   *            (seller receives proceeds minus platform fee)
+   *
+   * Wallets are locked in ascending userId order to prevent deadlocks
+   * when two concurrent trades share the same participants.
+   */
+  async settleTrade(
+    manager: EntityManager,
+    buyerId: string,
+    sellerId: string,
+    tradeAmount: number,
+    fee: number,
+    tradeId: string,
+  ): Promise<void> {
+    // --- Acquire locks in deterministic order to prevent deadlocks ---
+    const [firstId, secondId] = [buyerId, sellerId].sort();
+
+    const first = await manager.findOne(Wallet, {
+      where: { userId: firstId },
+      lock: { mode: 'pessimistic_write' },
+    });
+    const second = await manager.findOne(Wallet, {
+      where: { userId: secondId },
+      lock: { mode: 'pessimistic_write' },
+    });
+
+    const buyerWallet  = buyerId  === firstId ? first  : second;
+    const sellerWallet = sellerId === firstId ? first  : second;
+
+    if (!buyerWallet || !sellerWallet) {
+      throw new NotFoundException('Wallet not found during trade settlement');
+    }
+
+    // --- Buyer: release locked funds (they were spent on contracts) ---
+    const buyerLocked = Number(buyerWallet.lockedBalance);
+    if (buyerLocked < tradeAmount) {
+      throw new BadRequestException(
+        `Buyer locked balance insufficient. ` +
+        `Locked: ₹${buyerLocked.toFixed(2)}, Required: ₹${tradeAmount.toFixed(2)}`,
+      );
+    }
+
+    const buyerBalanceBefore = Number(buyerWallet.balance);
+    // balance is unchanged — it was already decremented at lockFunds time
+    buyerWallet.lockedBalance = buyerLocked - tradeAmount;
+    await manager.save(buyerWallet);
+
+    await this.createTransaction(
+      {
+        userId: buyerId,
+        type: TRANSACTION_TYPES.TRADE_SETTLEMENT,
+        amount: -tradeAmount,
+        balanceBefore: buyerBalanceBefore,
+        balanceAfter: Number(buyerWallet.balance),
+        referenceId: tradeId,
+        metadata: { role: 'buyer', fee },
+      },
+      manager,
+    );
+
+    // --- Seller: release locked funds and credit net proceeds ---
+    const sellerLocked = Number(sellerWallet.lockedBalance);
+    if (sellerLocked < tradeAmount) {
+      throw new BadRequestException(
+        `Seller locked balance insufficient. ` +
+        `Locked: ₹${sellerLocked.toFixed(2)}, Required: ₹${tradeAmount.toFixed(2)}`,
+      );
+    }
+
+    const sellerBalanceBefore = Number(sellerWallet.balance);
+    const netAmount = tradeAmount - fee;
+
+    sellerWallet.lockedBalance = sellerLocked - tradeAmount;
+    sellerWallet.balance       = sellerBalanceBefore + netAmount;
+    await manager.save(sellerWallet);
+
+    await this.createTransaction(
+      {
+        userId: sellerId,
+        type: TRANSACTION_TYPES.TRADE_SETTLEMENT,
+        amount: netAmount,
+        balanceBefore: sellerBalanceBefore,
+        balanceAfter: Number(sellerWallet.balance),
+        referenceId: tradeId,
+        metadata: { role: 'seller', fee },
+      },
+      manager,
+    );
+
+    this.logger.log(
+      `Trade settled: ${tradeId} | ` +
+      `Buyer ${buyerId} (-₹${tradeAmount}) | ` +
+      `Seller ${sellerId} (+₹${netAmount}) | Fee ₹${fee}`,
+    );
+  }
+
+  /**
+   * Credit a user with a market-settlement payout.
+   * MUST be called inside an existing transaction.
+   */
+  async credit(
+    manager: EntityManager,
+    userId: string,
+    amount: number,
+    referenceId: string,
+    metadata: any = {},
+  ): Promise<void> {
+    const wallet = await manager.findOne(Wallet, {
+      where: { userId },
+      lock: { mode: 'pessimistic_write' },
+    });
+
+    if (!wallet) throw new NotFoundException('Wallet not found');
+
+    const balanceBefore = Number(wallet.balance);
+    wallet.balance = balanceBefore + amount;
+    await manager.save(wallet);
+
+    await this.createTransaction(
+      {
+        userId,
+        type: TRANSACTION_TYPES.MARKET_SETTLEMENT,
+        amount,
+        balanceBefore,
+        balanceAfter: Number(wallet.balance),
+        referenceId,
+        metadata,
+      },
+      manager,
+    );
+
+    this.logger.log(`Credit: User ${userId} +₹${amount} (ref: ${referenceId})`);
+  }
+
+  // ============================================
+  // PRIVATE HELPERS
+  // ============================================
+
+  /**
+   * Write an immutable transaction audit record.
+   * Uses the provided EntityManager when inside a transaction,
+   * or falls back to the default repository.
    */
   private async createTransaction(
     data: {
@@ -2946,8 +3205,8 @@ export class WalletService {
       ? manager.getRepository(Transaction)
       : this.transactionRepository;
 
-    const transaction = repo.create(data);
-    return await repo.save(transaction);
+    const record = repo.create(data);
+    return await repo.save(record);
   }
 }
 ```
@@ -2989,33 +3248,10 @@ export class WalletController {
     return this.walletService.getTransactions(req.user.id);
   }
 }
-```m '../wallet/entities/wallet.entity';
-
-// In register method, replace the transaction section:
-return await this.dataSource.transaction(async (manager) => {
-  const user = manager.create(User, {
-    email,
-    password: hashedPassword,
-    name,
-  });
-
-  await manager.save(user);
-
-  // Create wallet for new user
-  const wallet = manager.create(Wallet, {
-    userId: user.id,
-    balance: 0,
-    lockedBalance: 0,
-  });
-
-  await manager.save(wallet);
-
-  const token = this.generateToken(user);
-  const { password: _, ...userWithoutPassword } = user;
-
-  return { user: userWithoutPassword, token };
-});
 ```
+
+> **Note**: The `AuthService.register()` method already creates the wallet inside a
+> transaction (see Step 2.4). No changes to `auth.service.ts` are needed here.
 
 ### Verification
 
@@ -3024,359 +3260,34 @@ cd backend
 npm run start:dev
 ```
 
-Register a new user and check database:
+Test the wallet endpoints:
 ```bash
-psql -U exchange_user -d betting_exchange -h localhost
+# Get a token
+TOKEN=$(curl -s -X POST http://localhost:3001/api/v1/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email":"test@example.com","password":"Test1234!"}' \
+  | jq -r '.token')
 
-SELECT u.email, w.balance, w.locked_balance 
-FROM users u 
-JOIN wallets w ON u.id = w.user_id;
+# Check balance (should be 0)
+curl -s http://localhost:3001/api/v1/wallet \
+  -H "Authorization: Bearer $TOKEN" | jq '.'
+
+# Deposit ₹1000
+curl -s -X POST http://localhost:3001/api/v1/wallet/deposit \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"amount":1000}' | jq '.'
+
+# Confirm balance is now 1000, lockedBalance is 0
+curl -s http://localhost:3001/api/v1/wallet \
+  -H "Authorization: Bearer $TOKEN" | jq '{balance, lockedBalance}'
+
+# View audit trail
+curl -s http://localhost:3001/api/v1/wallet/transactions \
+  -H "Authorization: Bearer $TOKEN" | jq '.'
 ```
 
-**Next Step**: Proceed to Step 2.9 to create the Wallet Service.
-
----
-
-## Step 2.9: Create Wallet Service
-
-**Time**: 3 hours  
-**Dependencies**: Step 2.8 (Wallet entities created)
-
-### Purpose
-Implement wallet operations with pessimistic locking and transaction safety.
-
-### Files to Create
-
-**File**: `backend/src/wallet/dto/deposit.dto.ts`
-
-```typescript
-import { IsNumber, Min } from 'class-validator';
-
-export class DepositDto {
-  @IsNumber()
-  @Min(1)
-  amount: number;
-}
-```
-
-**File**: `backend/src/wallet/wallet.service.ts`
-
-```typescript
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, DataSource } from 'typeorm';
-import { Wallet } from './entities/wallet.entity';
-import { Transaction } from './entities/transaction.entity';
-
-@Injectable()
-export class WalletService {
-  constructor(
-    @InjectRepository(Wallet)
-    private walletRepository: Repository<Wallet>,
-    @InjectRepository(Transaction)
-    private transactionRepository: Repository<Transaction>,
-    private dataSource: DataSource,
-  ) {}
-
-  /**
-   * Get wallet by user ID
-   */
-  async getWallet(userId: string): Promise<Wallet> {
-    const wallet = await this.walletRepository.findOne({
-      where: { userId },
-    });
-
-    if (!wallet) {
-      throw new NotFoundException('Wallet not found');
-    }
-
-    return wallet;
-  }
-
-  /**
-   * Deposit funds into wallet
-   */
-  async deposit(userId: string, amount: number): Promise<Wallet> {
-    if (amount <= 0) {
-      throw new BadRequestException('Amount must be positive');
-    }
-
-    return await this.dataSource.transaction(async (manager) => {
-      // Lock wallet row
-      const wallet = await manager.findOne(Wallet, {
-        where: { userId },
-        lock: { mode: 'pessimistic_write' },
-      });
-
-      if (!wallet) {
-        throw new NotFoundException('Wallet not found');
-      }
-
-      const balanceBefore = Number(wallet.balance);
-      const balanceAfter = balanceBefore + amount;
-
-      // Update balance
-      wallet.balance = balanceAfter;
-      await manager.save(wallet);
-
-      // Create transaction record
-      const transaction = manager.create(Transaction, {
-        userId,
-        type: 'DEPOSIT',
-        amount,
-        balanceBefore,
-        balanceAfter,
-        referenceId: null,
-        metadata: { method: 'manual' },
-      });
-
-      await manager.save(transaction);
-
-      return wallet;
-    });
-  }
-
-  /**
-   * Lock funds for an order (pessimistic locking)
-   */
-  async lockFunds(
-    userId: string,
-    amount: number,
-    referenceId: string,
-  ): Promise<void> {
-    if (amount <= 0) {
-      throw new BadRequestException('Amount must be positive');
-    }
-
-    await this.dataSource.transaction(async (manager) => {
-      // Lock wallet row
-      const wallet = await manager.findOne(Wallet, {
-        where: { userId },
-        lock: { mode: 'pessimistic_write' },
-      });
-
-      if (!wallet) {
-        throw new NotFoundException('Wallet not found');
-      }
-
-      const availableBalance = Number(wallet.balance);
-
-      if (availableBalance < amount) {
-        throw new BadRequestException('Insufficient balance');
-      }
-
-      const balanceBefore = availableBalance;
-
-      // Move from balance to locked_balance
-      wallet.balance = availableBalance - amount;
-      wallet.lockedBalance = Number(wallet.lockedBalance) + amount;
-
-      await manager.save(wallet);
-
-      // Create transaction record
-      const transaction = manager.create(Transaction, {
-        userId,
-        type: 'LOCK',
-        amount,
-        balanceBefore,
-        balanceAfter: wallet.balance,
-        referenceId,
-        metadata: { action: 'lock_for_order' },
-      });
-
-      await manager.save(transaction);
-    });
-  }
-
-  /**
-   * Unlock funds (cancel order)
-   */
-  async unlockFunds(
-    userId: string,
-    amount: number,
-    referenceId: string,
-  ): Promise<void> {
-    if (amount <= 0) {
-      throw new BadRequestException('Amount must be positive');
-    }
-
-    await this.dataSource.transaction(async (manager) => {
-      // Lock wallet row
-      const wallet = await manager.findOne(Wallet, {
-        where: { userId },
-        lock: { mode: 'pessimistic_write' },
-      });
-
-      if (!wallet) {
-        throw new NotFoundException('Wallet not found');
-      }
-
-      const lockedBalance = Number(wallet.lockedBalance);
-
-      if (lockedBalance < amount) {
-        throw new BadRequestException('Insufficient locked balance');
-      }
-
-      const balanceBefore = Number(wallet.balance);
-
-      // Move from locked_balance to balance
-      wallet.lockedBalance = lockedBalance - amount;
-      wallet.balance = balanceBefore + amount;
-
-      await manager.save(wallet);
-
-      // Create transaction record
-      const transaction = manager.create(Transaction, {
-        userId,
-        type: 'UNLOCK',
-        amount,
-        balanceBefore,
-        balanceAfter: wallet.balance,
-        referenceId,
-        metadata: { action: 'unlock_from_order' },
-      });
-
-      await manager.save(transaction);
-    });
-  }
-
-  /**
-   * Settle trade - atomic transfer between users
-   * Called within an existing transaction
-   */
-  async settleTrade(
-    manager: any,
-    buyerId: string,
-    sellerId: string,
-    amount: number,
-    fee: number,
-    tradeId: string,
-  ): Promise<void> {
-    // Lock both wallets (ordered by ID to prevent deadlock)
-    const [wallet1Id, wallet2Id] = [buyerId, sellerId].sort();
-
-    const wallet1 = await manager.findOne(Wallet, {
-      where: { userId: wallet1Id },
-      lock: { mode: 'pessimistic_write' },
-    });
-
-    const wallet2 = await manager.findOne(Wallet, {
-      where: { userId: wallet2Id },
-      lock: { mode: 'pessimistic_write' },
-    });
-
-    const buyerWallet = buyerId === wallet1Id ? wallet1 : wallet2;
-    const sellerWallet = sellerId === wallet1Id ? wallet1 : wallet2;
-
-    if (!buyerWallet || !sellerWallet) {
-      throw new NotFoundException('Wallet not found');
-    }
-
-    // Buyer: Deduct from locked balance
-    const buyerLockedBalance = Number(buyerWallet.lockedBalance);
-    if (buyerLockedBalance < amount) {
-      throw new BadRequestException('Insufficient locked balance for buyer');
-    }
-
-    const buyerBalanceBefore = Number(buyerWallet.balance);
-    buyerWallet.lockedBalance = buyerLockedBalance - amount;
-
-    await manager.save(buyerWallet);
-
-    // Create buyer transaction
-    const buyerTx = manager.create(Transaction, {
-      userId: buyerId,
-      type: 'TRADE_BUY',
-      amount: -amount,
-      balanceBefore: buyerBalanceBefore,
-      balanceAfter: buyerWallet.balance,
-      referenceId: tradeId,
-      metadata: { action: 'trade_settlement' },
-    });
-
-    await manager.save(buyerTx);
-
-    // Seller: Add to balance (minus fee)
-    const sellerBalanceBefore = Number(sellerWallet.balance);
-    const sellerLockedBalance = Number(sellerWallet.lockedBalance);
-    const netAmount = amount - fee;
-
-    // Deduct from seller's locked balance and add net to balance
-    sellerWallet.lockedBalance = sellerLockedBalance - amount;
-    sellerWallet.balance = sellerBalanceBefore + netAmount;
-
-    await manager.save(sellerWallet);
-
-    // Create seller transaction
-    const sellerTx = manager.create(Transaction, {
-      userId: sellerId,
-      type: 'TRADE_SELL',
-      amount: netAmount,
-      balanceBefore: sellerBalanceBefore,
-      balanceAfter: sellerWallet.balance,
-      referenceId: tradeId,
-      metadata: { action: 'trade_settlement', fee },
-    });
-
-    await manager.save(sellerTx);
-  }
-
-  /**
-   * Credit user (for settlement payouts)
-   */
-  async credit(
-    manager: any,
-    userId: string,
-    amount: number,
-    referenceId: string,
-    metadata: any = {},
-  ): Promise<void> {
-    const wallet = await manager.findOne(Wallet, {
-      where: { userId },
-      lock: { mode: 'pessimistic_write' },
-    });
-
-    if (!wallet) {
-      throw new NotFoundException('Wallet not found');
-    }
-
-    const balanceBefore = Number(wallet.balance);
-    wallet.balance = balanceBefore + amount;
-
-    await manager.save(wallet);
-
-    // Create transaction record
-    const transaction = manager.create(Transaction, {
-      userId,
-      type: 'SETTLEMENT_PAYOUT',
-      amount,
-      balanceBefore,
-      balanceAfter: wallet.balance,
-      referenceId,
-      metadata,
-    });
-
-    await manager.save(transaction);
-  }
-
-  /**
-   * Get transaction history
-   */
-  async getTransactions(userId: string, limit: number = 50): Promise<Transaction[]> {
-    return await this.transactionRepository.find({
-      where: { userId },
-      order: { createdAt: 'DESC' },
-      take: limit,
-    });
-  }
-}
-```
-
-### Verification
-
-The service will be tested in the next step via the controller.
-
-**Next Step**: Proceed to Step 2.10 to create the Wallet Controller.
+**Next Step**: Proceed to Step 2.10 to verify the wallet controller is complete.
 
 ---
 
@@ -4734,76 +4645,6 @@ export class PositionService {
 }
 ```
 
-      position.quantity = newQuantity;
-      position.totalCost = newTotalCost;
-      position.averageEntryPrice = newAvgPrice;
-    } else {
-      // Selling: Decrease position
-      const newQuantity = position.quantity - quantity;
-
-      if (newQuantity < 0) {
-        // Selling more than owned - this creates a short position
-        // For simplicity, we'll prevent this
-        throw new Error('Cannot sell more than owned');
-      }
-
-      // Calculate realized P&L
-      const avgEntryPrice = Number(position.averageEntryPrice);
-      const realizedPnl = (price - avgEntryPrice) * quantity;
-
-      position.quantity = newQuantity;
-      position.realizedPnl = Number(position.realizedPnl) + realizedPnl;
-
-      if (newQuantity === 0) {
-        position.totalCost = 0;
-        position.averageEntryPrice = 0;
-      } else {
-        position.totalCost = avgEntryPrice * newQuantity;
-      }
-    }
-
-    await manager.save(position);
-  }
-
-  /**
-   * Find user's positions
-   */
-  async findUserPositions(userId: string): Promise<Position[]> {
-    return await this.positionRepository.find({
-      where: { userId },
-      relations: ['market'],
-      order: { createdAt: 'DESC' },
-    });
-  }
-
-  /**
-   * Find position by market
-   */
-  async findPosition(
-    userId: string,
-    marketId: string,
-    contractType: string,
-  ): Promise<Position | null> {
-    return await this.positionRepository.findOne({
-      where: { userId, marketId, contractType },
-      relations: ['market'],
-    });
-  }
-
-  /**
-   * Calculate unrealized P&L
-   */
-  calculateUnrealizedPnl(position: Position, currentPrice: number): number {
-    if (position.quantity === 0) return 0;
-
-    const avgEntryPrice = Number(position.averageEntryPrice);
-    const unrealizedPnl = (currentPrice - avgEntryPrice) * position.quantity;
-
-    return unrealizedPnl;
-  }
-}
-```
-
 **File**: `backend/src/position/position.controller.ts`
 
 ```typescript
@@ -5726,13 +5567,12 @@ import { OrderService } from '../order/order.service';
     origin: process.env.WEBSOCKET_CORS_ORIGIN || process.env.FRONTEND_URL || 'http://localhost:3000',
     credentials: true,
   },
-  // Add heartbeat configuration
+  // Heartbeat configuration — keeps connections alive through proxies/firewalls
   pingInterval: 25000, // Send ping every 25 seconds
   pingTimeout: 60000,  // Wait 60 seconds for pong response
 })
-    credentials: true,
-  },
-})
+// FIX: Removed three dangling lines (credentials: true, }, }) that were
+// pasted outside the decorator and caused a TypeScript compile error.
 @Injectable()
 export class MarketGateway implements OnGatewayConnection, OnGatewayDisconnect {
   @WebSocketServer()
@@ -6202,9 +6042,12 @@ export class SettlementService {
               ? Number(order.price) * unfilledQuantity
               : (100 - Number(order.price)) * unfilledQuantity;
 
-          // Unlock funds
+          // Unlock funds — FIX: pass manager so this runs inside the parent
+          // settlement transaction and rolls back atomically if anything fails.
+          // Previously called without manager, creating its own committed inner
+          // transaction that would not roll back if the outer tx failed (fund leak).
           if (unlockedAmount > 0) {
-            await this.walletService.unlockFunds(order.userId, unlockedAmount, order.id);
+            await this.walletService.unlockFunds(order.userId, unlockedAmount, order.id, manager);
           }
 
           // Update order status to EXPIRED
