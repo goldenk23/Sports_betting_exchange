@@ -1021,6 +1021,7 @@ export class OrderBook {
 
   /**
    * Aggregate orders into price levels
+   * Maintains the sort order of input orders (bids descending, asks ascending)
    */
   private aggregateLevels(orders: Order[]): OrderBookLevel[] {
     const levels = new Map<number, { quantity: number; count: number }>();
@@ -1035,13 +1036,27 @@ export class OrderBook {
       levels.set(order.price, existing);
     }
 
-    return Array.from(levels.entries())
-      .map(([price, { quantity, count }]) => ({
-        price,
-        quantity,
-        orderCount: count,
-      }))
-      .sort((a, b) => b.price - a.price); // Descending order
+    // Extract unique prices in the order they appear in the sorted orders array
+    const seenPrices = new Set<number>();
+    const orderedPrices: number[] = [];
+    for (const order of orders) {
+      if (!seenPrices.has(order.price)) {
+        seenPrices.add(order.price);
+        orderedPrices.push(order.price);
+      }
+    }
+
+    // Return levels in the same order as they appear in orders
+    return orderedPrices
+      .filter(price => levels.has(price))
+      .map(price => {
+        const level = levels.get(price)!;
+        return {
+          price,
+          quantity: level.quantity,
+          orderCount: level.count,
+        };
+      });
   }
 }
 ```

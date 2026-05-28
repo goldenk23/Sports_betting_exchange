@@ -1,6 +1,12 @@
-export type OrderSide = 'BUY' | 'SELL';
+export enum OrderSide {
+  BUY = 'BUY',
+  SELL = 'SELL',
+}
 
-export type ContractType = 'YES' | 'NO';
+export enum ContractType {
+  YES = 'YES',
+  NO = 'NO',
+}
 
 
 export enum OrderStatus {
@@ -51,6 +57,7 @@ export interface OrderBookLevel {
   price: number;
   quantity: number;
   orderCount: number;
+  createdAt: Date; // For time priority within the same price
 }
 
 /**

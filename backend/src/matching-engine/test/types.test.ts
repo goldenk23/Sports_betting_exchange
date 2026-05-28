@@ -1,4 +1,4 @@
-import { Order, OrderStatus, OrderSide, ContractType } from "./types";
+import { Order, OrderStatus, OrderSide, ContractType } from "../types";
 
 const testOrder: Order = {
     id: "test-id",
