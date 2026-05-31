@@ -320,8 +320,8 @@ cp .env.example .env
 
 # Run PostgreSQL (Docker)
 docker run -d -p 5432:5432 \
-  -e POSTGRES_USER=postgres \
-  -e POSTGRES_PASSWORD=password \
+  -e POSTGRES_USER=exchange_user \
+  -e POSTGRES_PASSWORD=exchange_password \
   -e POSTGRES_DB=betting_exchange \
   postgres:14
 
@@ -329,7 +329,7 @@ docker run -d -p 5432:5432 \
 docker run -d -p 6379:6379 redis:latest
 
 # Initialize database
-psql -U postgres -d betting_exchange -f database/schema.sql
+psql -U exchange_user -d betting_exchange -h localhost -f database/schema.sql
 ```
 
 ### **Running the Application:**
