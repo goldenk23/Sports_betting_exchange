@@ -1,0 +1,56 @@
+/**
+ * Application Bootstrap File
+ * --------------------------
+ * This is the entry point of the NestJS backend application. (start running the server)
+ *
+ * Responsibilities:
+ * - Create the NestJS application instance
+ * - Load the root AppModule
+ * - Configure global settings and middleware
+ * - Enable CORS for frontend communication
+ * - Apply global validation and transformation pipes
+ * - Set API version prefix
+ * - Start the HTTP server
+ * usages:
+ * cd backend
+ * - `npm run start:dev` to start the server in development mode with hot-reloading
+ */
+
+import { NestFactory } from '@nestjs/core';
+import { ValidationPipe } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { AppModule } from './app.module';
+
+async function bootstrap() {
+  const app = await NestFactory.create(AppModule);
+  const configService = app.get(ConfigService);
+
+  // Global prefix
+  app.setGlobalPrefix('api/v1');
+
+  // CORS
+  app.enableCors({
+    origin: configService.get('FRONTEND_URL') || 'http://localhost:3000',
+    credentials: true,
+  });
+
+  // Global validation pipe
+  app.useGlobalPipes(
+    new ValidationPipe({
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      transform: true,
+      transformOptions: {
+        enableImplicitConversion: true,
+      },
+    }),
+  );
+
+  const port = configService.get('PORT') || 3001;
+  await app.listen(port);
+
+  console.log(`🚀 Application running on: http://localhost:${port}`);
+  console.log(`📚 API available at: http://localhost:${port}/api/v1`);
+}
+
+bootstrap();
