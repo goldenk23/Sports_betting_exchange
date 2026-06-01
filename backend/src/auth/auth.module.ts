@@ -123,7 +123,6 @@ import { User } from '../user/entities/user.entity';
   // Make these available to other modules that import AuthModule
   exports: [
     AuthService,   // Other modules can use auth logic
-    JwtService,    // Other modules can create/verify tokens
     JwtStrategy,   // Other modules can protect routes with JWT
   ],
 })

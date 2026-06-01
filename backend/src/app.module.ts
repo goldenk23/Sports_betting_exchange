@@ -1,5 +1,6 @@
 
 /**
+ * what is module in nestJs: :"A module is a self-contained boundary (or box) that groups together closely related controllers, services, and database files into a single, organized unit."
  * Root Application Module
  * -----------------------
  * This is the main module of the NestJS application.
@@ -40,12 +41,13 @@ import { getDatabaseConfig } from './config/database.config';
 // Services
 import { MatchingEngine } from './matching-engine/matching_engine';
 import { PubSubService } from './redis/pubsub.service';
+import { AuthModule } from './auth/auth.module';
 
 @Module({
-  /**
-   *  Load .env file and make environment variables available throughout NestJs application
-   */
+  // imports includes third party or global modules that this module depends on and shared modules 
   imports: [
+    // Load environment variables from .env file and make them globally available
+    AuthModule,
     ConfigModule.forRoot({
       isGlobal: true,
       envFilePath: '.env',
@@ -66,8 +68,10 @@ import { PubSubService } from './redis/pubsub.service';
       limit: 100,
     }]),
 
-    // Feature modules will be added here
+    
   ],
+
+  //services managed by this module
   providers: [
     {
       provide: 'MATCHING_ENGINE',
@@ -78,6 +82,7 @@ import { PubSubService } from './redis/pubsub.service';
       useClass: PubSubService,
     },
   ],
+  //services that other modules can inject when they import AppModule
   exports: ['MATCHING_ENGINE', 'PUBSUB_SERVICE'],
 })
 export class AppModule {}
