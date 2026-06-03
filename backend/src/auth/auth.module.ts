@@ -88,11 +88,12 @@ import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { JwtStrategy } from './jwt.strategy';
 import { User } from '../user/entities/user.entity';
+import { Wallet } from '../wallet/entities/wallet.entity';
 
 @Module({
   imports: [
     // Give this module access to User database table
-    TypeOrmModule.forFeature([User]),
+    TypeOrmModule.forFeature([User, Wallet]),
 
     // Register Passport.js with JWT as default authentication strategy
     PassportModule.register({ defaultStrategy: 'jwt' }),
@@ -104,7 +105,7 @@ import { User } from '../user/entities/user.entity';
       useFactory: (configService: ConfigService) => ({
         secret: configService.get('JWT_SECRET'), // Secret key for signing tokens
         signOptions: {
-          expiresIn: configService.get('JWT_EXPIRES_IN') || '7d', // Token expires in 7 days
+          expiresIn: configService.get('JWT_EXPIRES_IN') || '1d', // Token expires in 1 day
         },
       }),
       inject: [ConfigService],

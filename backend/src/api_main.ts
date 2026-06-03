@@ -14,6 +14,7 @@
  * usages:
  * cd backend
  * - `npm run start:dev` to start the server in development mode with hot-reloading
+ * docker run -d --name redis -p 6379:6379 redis:latest   --- to start redis server via docker
  */
 
 import { NestFactory } from '@nestjs/core';

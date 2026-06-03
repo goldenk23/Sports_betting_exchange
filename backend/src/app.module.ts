@@ -42,12 +42,14 @@ import { getDatabaseConfig } from './config/database.config';
 import { MatchingEngine } from './matching-engine/matching_engine';
 import { PubSubService } from './redis/pubsub.service';
 import { AuthModule } from './auth/auth.module';
+import { WalletModule } from './wallet/wallet.module';
 
 @Module({
   // imports includes third party or global modules that this module depends on and shared modules 
   imports: [
     // Load environment variables from .env file and make them globally available
     AuthModule,
+    WalletModule,
     ConfigModule.forRoot({
       isGlobal: true,
       envFilePath: '.env',

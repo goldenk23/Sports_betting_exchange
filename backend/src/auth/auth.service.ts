@@ -6,13 +6,15 @@ import * as bcrypt from 'bcrypt';
 import { User } from '../user/entities/user.entity';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
+import { Wallet } from '../wallet/entities/wallet.entity';
 
 @Injectable()
 export class AuthService {
     private readonly logger = new Logger(AuthService.name);//logger for debugging and monitoring
 
     constructor(
-        @InjectRepository(User) private userRepository: Repository<User>,//inject User repository for database access
+        @InjectRepository(User) private userRepository: Repository<User>,//inject User repository for database 
+        @InjectRepository(Wallet) private walletRepository: Repository<Wallet>,//inject Wallet repository for database operations related to wallet
         private jwtService: JwtService,//inject JWT service for token 
         private dataSource: DataSource,//inject DataSource for transaction management
     ) {}
@@ -37,6 +39,15 @@ export class AuthService {
         await this.userRepository.save(newUser);
         this.logger.log(`User registered with email: ${email}`);//log registration event
 
+        // Create a new wallet for the user
+        const newWallet = this.walletRepository.create({
+            userId: newUser.id,
+            balance: 0, // Initial balance
+            lockedBalance: 0, // Initial locked balance
+        });
+        await this.walletRepository.save(newWallet);
+        this.logger.log(`Wallet created for user with email: ${email}`);//log wallet creation event
+        
         const token = this.jwtService.sign({ sub: newUser.id,
             email: newUser.email,
             name: newUser.name,
