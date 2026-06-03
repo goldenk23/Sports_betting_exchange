@@ -17,6 +17,22 @@
  * docker run -d --name redis -p 6379:6379 redis:latest   --- to start redis server via docker
  */
 
+// ===================
+//     USAGE URLS
+// ===================
+
+/**
+ * API Base URL: http://localhost:3001/api/v1
+ * API Documentation (Swagger): http://localhost:3001/api/v1/docs
+ * Health Check Endpoint: http://localhost:3001/api/v1/health
+ * User Registration: POST http://localhost:3001/api/v1/auth/register                         (email, password, username)
+ * User Login: POST http://localhost:3001/api/v1/auth/login                                   (email, password)
+ * Get Wallet Info: GET http://localhost:3001/api/v1/wallet                                  
+ * Deposit to Wallet: POST http://localhost:3001/api/v1/wallet/deposit                        (amount)
+ * Withdraw from Wallet: POST http://localhost:3001/api/v1/wallet/withdraw                     (amount)
+ * Get Transaction History: GET http://localhost:3001/api/v1/wallet/transactions
+ */
+
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
