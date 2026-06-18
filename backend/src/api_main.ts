@@ -14,7 +14,11 @@
  * usages:
  * cd backend
  * - `npm run start:dev` to start the server in development mode with hot-reloading
- * docker run -d --name redis -p 6379:6379 redis:latest   --- to start redis server via docker
+ * 
+ * 
+ * 
+ *docker rm redis  (to stop and remove the redis container)
+  docker run -d --name redis -p 6379:6379 redis:latest   --- to start redis server via docker
  */
 
 // ===================
@@ -31,12 +35,16 @@
  * Deposit to Wallet: POST http://localhost:3001/api/v1/wallet/deposit                        (amount)
  * Withdraw from Wallet: POST http://localhost:3001/api/v1/wallet/withdraw                     (amount)
  * Get Transaction History: GET http://localhost:3001/api/v1/wallet/transactions
+ * 
+ * 🎯 Test all endpoints interactively at: http://localhost:3001/api/v1/docs
  */
 
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app.module';
+
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
@@ -63,11 +71,33 @@ async function bootstrap() {
     }),
   );
 
+  // Swagger API Documentation
+  const swaggerConfig = new DocumentBuilder()
+    .setTitle('Sports Betting Exchange API')
+    .setDescription('Real-time prediction market REST API with order matching engine')
+    .setVersion('1.0')
+    .addBearerAuth(
+      {
+        type: 'http',
+        scheme: 'bearer',
+        bearerFormat: 'JWT',
+        description: 'Enter JWT token from login/register',
+      },
+      'JWT-auth',
+    )
+    .addTag('Auth', 'Authentication endpoints')
+    .addTag('Wallet', 'Wallet management and transactions')
+    .addTag('Markets', 'Market creation and management')
+    .build();
+
+  const document = SwaggerModule.createDocument(app, swaggerConfig);
+  SwaggerModule.setup('api/v1/docs', app, document);
+
   const port = configService.get('PORT') || 3001;
   await app.listen(port);
-
   console.log(`🚀 Application running on: http://localhost:${port}`);
   console.log(`📚 API available at: http://localhost:${port}/api/v1`);
+  console.log(`📖 Swagger docs: http://localhost:${port}/api/v1/docs`);
 }
 
 bootstrap();

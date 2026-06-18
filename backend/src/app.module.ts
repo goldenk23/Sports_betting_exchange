@@ -43,6 +43,7 @@ import { MatchingEngine } from './matching-engine/matching_engine';
 import { PubSubService } from './redis/pubsub.service';
 import { AuthModule } from './auth/auth.module';
 import { WalletModule } from './wallet/wallet.module';
+import {MarketModule} from './market/market.module';
 
 @Module({
   // imports includes third party or global modules that this module depends on and shared modules 
@@ -50,6 +51,7 @@ import { WalletModule } from './wallet/wallet.module';
     // Load environment variables from .env file and make them globally available
     AuthModule,
     WalletModule,
+    MarketModule,
     ConfigModule.forRoot({
       isGlobal: true,
       envFilePath: '.env',

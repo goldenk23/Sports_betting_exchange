@@ -1,6 +1,6 @@
-import { IsBoolean } from 'class-validator';
+import { IsEnum } from 'class-validator';
 
 export class ResolveMarketDto {
-  @IsBoolean()
-  resolution: boolean;
+  @IsEnum(['YES', 'NO'])
+  winningOutcome: 'YES' | 'NO';
 }

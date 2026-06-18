@@ -1,0 +1,145 @@
+# Postman Testing Guide - Market API
+
+## Setup
+- **Base URL**: `http://localhost:3000` (adjust port if different)
+- **Auth**: You'll need a JWT token for protected endpoints
+
+---
+
+## 1. Create Market (POST)
+**Endpoint**: `POST /markets`  
+**Auth**: Required (JWT)  
+**Headers**:
+```
+Content-Type: application/json
+Authorization: Bearer YOUR_JWT_TOKEN
+```
+
+**Body** (raw JSON):
+```json
+{
+  "title": "Will it rain tomorrow?",
+  "description": "Resolves YES if it rains in New York on June 15, 2026",
+  "category": "Weather",
+  "expirationDate": "2026-06-15T23:59:59.000Z",
+  "metadata": {
+    "location": "New York",
+    "source": "weather.com"
+  }
+}
+```
+
+**Expected Response** (201):
+```json
+{
+  "id": 1,
+  "title": "Will it rain tomorrow?",
+  "status": "draft",
+  "totalVolume": 0,
+  "createdAt": "2026-06-14T17:05:15.250Z",
+  ...
+}
+```
+
+---
+
+## 2. Get All Markets (GET)
+**Endpoint**: `GET /markets`  
+**Auth**: Not required  
+
+**Optional Query Params**:
+- `?status=draft` - filter by status
+- `?status=active`
+- `?status=resolved`
+
+**Example**: `GET /markets?status=active`
+
+---
+
+## 3. Get Single Market (GET)
+**Endpoint**: `GET /markets/:id`  
+**Auth**: Not required  
+
+**Example**: `GET /markets/1`
+
+---
+
+## 4. Activate Market (PATCH)
+**Endpoint**: `PATCH /markets/:id/activate`  
+**Auth**: Required (JWT)  
+**Headers**:
+```
+Authorization: Bearer YOUR_JWT_TOKEN
+```
+
+**Example**: `PATCH /markets/1/activate`  
+**Body**: None
+
+**Note**: Only works if market is in `draft` status
+
+---
+
+## 5. Resolve Market (PATCH)
+**Endpoint**: `PATCH /markets/:id/resolve`  
+**Auth**: Required (JWT)  
+**Headers**:
+```
+Content-Type: application/json
+Authorization: Bearer YOUR_JWT_TOKEN
+```
+
+**Body** (raw JSON):
+```json
+{
+  "winningOutcome": "YES"
+}
+```
+OR
+```json
+{
+  "winningOutcome": "NO"
+}
+```
+
+**Example**: `PATCH /markets/1/resolve`
+
+---
+
+## 6. Delete Market (DELETE)
+**Endpoint**: `DELETE /markets/:id`  
+**Auth**: Required (JWT)  
+
+**Example**: `DELETE /markets/1`  
+**Body**: None
+
+**Note**: Only works if market is in `draft` status
+
+---
+
+## Testing Flow
+
+### Typical Test Sequence:
+1. **Create** a market → get market ID (e.g., `id: 1`)
+2. **Get All** markets → verify it appears with `status: "draft"`
+3. **Get Single** market → check details
+4. **Activate** market → status changes to `"active"`
+5. **Resolve** market → status changes to `"resolved"`, `winningOutcome` set
+6. Try to **Delete** → should fail (not in draft status)
+
+---
+
+## Getting JWT Token
+If you don't have a token yet, you'll need to:
+1. Register/login via your auth endpoints
+2. Copy the JWT token from the response
+3. Use it in the `Authorization: Bearer YOUR_TOKEN` header
+
+---
+
+## Common Errors
+
+| Status | Error | Meaning |
+|--------|-------|---------|
+| 401 | Unauthorized | Missing or invalid JWT token |
+| 404 | Not Found | Market ID doesn't exist |
+| 400 | Bad Request | Invalid data or state (e.g., activating non-draft market) |
