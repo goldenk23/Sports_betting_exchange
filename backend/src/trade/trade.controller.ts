@@ -1,0 +1,25 @@
+import { Controller, Get, Param, Query, UseGuards, Request } from '@nestjs/common';
+import { TradeService } from './trade.service';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+
+@Controller('trades')
+export class TradeController {
+    constructor(private readonly tradeService: TradeService) {}
+
+    @Get('market/:marketId')
+    async findByMarket(
+        @Param('marketId') marketId: string,
+        @Query('limit') limit?: number
+    ){
+        return this.tradeService.findTradesByMarket(marketId, limit);
+    }
+
+    @Get( 'my-trade' )
+    @UseGuards(JwtAuthGuard)
+    async findByUser(
+        @Request() req,
+        @Query('limit') limit?: number
+    ){
+        return this.tradeService.findTradesByUser(req.user.id, limit);
+    }
+}
