@@ -44,6 +44,9 @@ import { PubSubService } from './redis/pubsub.service';
 import { AuthModule } from './auth/auth.module';
 import { WalletModule } from './wallet/wallet.module';
 import {MarketModule} from './market/market.module';
+import { OrderModule } from './order/order.module';
+import { TradeModule } from './trade/trade.module';
+import { PositionModule } from './position/position.module';
 
 @Module({
   // imports includes third party or global modules that this module depends on and shared modules 
@@ -52,6 +55,9 @@ import {MarketModule} from './market/market.module';
     AuthModule,
     WalletModule,
     MarketModule,
+    OrderModule,
+    TradeModule,
+    PositionModule,
     ConfigModule.forRoot({
       isGlobal: true,
       envFilePath: '.env',
