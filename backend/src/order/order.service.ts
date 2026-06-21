@@ -1,0 +1,263 @@
+import { Injectable, Inject, NotFoundException, BadRequestException, Logger } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository, DataSource } from 'typeorm';
+import { ConfigService } from '@nestjs/config';
+import { Order } from './entities/order.entity';
+import { PlaceOrderDto } from './dto/place-order.dto';
+import { MarketService } from '../market/market.service';
+import { WalletService } from '../wallet/wallet.service';
+import { TradeService } from '../trade/trade.service';
+import { PositionService } from '../position/position.service';
+import { MatchingEngine } from '../matching-engine/matching_engine';
+import { PubSubService } from '../redis/pubsub.service';
+import { OrderStatus } from '../matching-engine/types';
+import { TRADING_CONSTANTS } from '../common/constants';
+
+@Injectable()
+export class OrderService {
+    private readonly logger = new Logger(OrderService.name);
+    private readonly feePercentage: number;
+
+    constructor(
+        @InjectRepository(Order)
+        private orderRepository: Repository<Order>,
+        private marketService: MarketService,
+        private walletService: WalletService,
+        private tradeService: TradeService,
+        private positionService: PositionService,
+        @Inject('MATCHING_ENGINE') 
+        private matchingEngine: MatchingEngine,
+        @Inject('PUB_SUB_SERVICE')
+        private pubSubService: PubSubService,
+        private dataSource: DataSource,//used for transactions
+        private configService: ConfigService,
+    ){
+        this.feePercentage = this.configService.get<number>('TRADING_FEE_PERCENTAGE') || TRADING_CONSTANTS.DEFAULT_FEE_PERCENTAGE;
+    }
+
+    /**
+     * Place an order
+     */
+
+    async placeOrder(userId: string, placeOrderDto: PlaceOrderDto) {
+        const { marketId, side, contractType, price, quantity } = placeOrderDto;
+        this.logger.debug(`Placing order for user ${userId}: marketId=${marketId}, side=${side}, contractType=${contractType}, price=${price}, quantity=${quantity}`);
+
+        // validate market is active
+        const market = await this.marketService.findOne(marketId);
+        if(market.status !== 'active') {
+            throw new BadRequestException(`Market ${marketId} is not active`);
+        }
+        
+        // check if market has expired
+        if(new Date() > new Date(market.expirationDate)) {
+            throw new BadRequestException(`Market ${marketId} has expired`);
+        }
+        
+        // calculate required fund
+        const requiredFund = side=='BUY'? price*quantity: (100-price)*quantity;
+
+        // execute within a databse transaction to ensure atomicity(means either all operations succeed or none do)
+        return await this.dataSource.transaction( async (manager) => {
+            try{
+                // lock the fund
+                await this.walletService.lockFunds(userId, requiredFund,`order-pending`, manager);
+
+                // create order record
+                const order = this.orderRepository.create({
+                    userId,
+                    marketId,
+                    side,
+                    contractType,
+                    price,
+                    quantity,
+                    filledQuantity: 0,
+                    status: OrderStatus.PENDING,
+                });
+                await manager.save(order);
+                 this.logger.debug(`Order created with ID ${order.id} for user ${userId}`);
+
+                 // convert order to matching engine format
+                 const matchingOrder = {
+                    id: order.id,
+                    userId: order.userId,
+                    marketId: order.marketId,
+                    side: order.side as any,
+                    contractType: order.contractType as any,
+                    price: order.price,
+                    quantity: Number(order.quantity),
+                    filledQuantity: order.filledQuantity,
+                    status: OrderStatus.PENDING,
+                    createdAt: order.createdAt,
+                 } 
+
+                 // Process the order through the matching engine
+                 const matchResult = await this.matchingEngine.processOrder(matchingOrder);
+                 this.logger.debug(`Matching engine processed order ${order.id} for user ${userId}. Trades executed: ${matchResult.trades.length}, Remaining order: ${matchResult.remainingOrder ? 'Yes' : 'No'}`);
+
+                 // process each trade
+                 for(const trade of matchResult.trades){
+                    // save trade to database
+                    const savedTrade = await this.tradeService.createTrade(manager, trade);
+
+                    //calculate trade amount feed
+                    const tradeAmount = trade.price * trade.quantity;
+                    const fee = tradeAmount * this.feePercentage ;
+                    // settle trade (fund) between user and buyer
+                    await this.walletService.settleTrade(
+                        trade.buyerId,
+                        trade.sellerId,
+                        tradeAmount,
+                        fee,
+                        `trade-${savedTrade.id}`,
+                        manager
+                    );
+                 
+                    //update position for buyer
+                    await this.positionService.updatePosition(
+                        manager,
+                        trade.buyerId,
+                        trade.marketId,
+                        trade.contractType,
+                        trade.quantity,
+                        trade.price,
+                        'BUY'
+                    );
+
+                    //update position for seller
+                    await this.positionService.updatePosition(
+                        manager,
+                        trade.sellerId,
+                        trade.marketId,
+                        trade.contractType,
+                        trade.quantity,
+                        trade.price,
+                        'SELL'
+                    );
+
+                    // update market stats
+                    await this.marketService.updateStatus(
+                        trade.marketId,
+                        trade.price,
+                        trade.quantity
+                    );
+
+                    // push trade event to redis pubsub
+                    await this.pubSubService.publishTrade({
+                        marketId: trade.marketId,
+                        trade: savedTrade
+                    });
+                    this.logger.log(`Trade executed and processed for trade ID ${savedTrade.id} between buyer ${trade.buyerId} and seller ${trade.sellerId}`);
+                }
+
+                    // update order status
+                    order.filledQuantity += matchingOrder.filledQuantity;
+                    order.status = matchingOrder.status;
+
+                    await manager.save(order);
+
+                    // if order not fully filled, funds remains locked, they will be unlocked when the order is canceled or filled completely
+
+                    // publish order book update event to redis pubsub
+                    const orderBook = this.matchingEngine.getOrderBook(marketId, contractType as any);
+                    await this.pubSubService.publishOrderBook(marketId, orderBook);
+
+                    this.logger.log(
+                        `Order ${order.id} for user ${userId} processed. Status: ${order.status}, Filled Quantity: ${order.filledQuantity}/${order.quantity}`
+                    );
+                    return {
+                        order,
+                        trades: matchResult.trades,
+                    };
+
+            } catch (err) {
+                const error = err as Error;
+                this.logger.error(`Order placement failed: ${error.message}`, error.stack);
+                throw error;
+            }
+        });
+    }
+
+    /**
+     * cancle an order
+     */
+    async cancleOrder(userId: string, orderId: string): Promise<Order> {
+        this.logger.log(`Cancelling order ${orderId} for user ${userId}`);
+
+        return await this.dataSource.transaction( async (manager) => {// datasource transaction ensures all operations inside either succeed or fail together, maintaining data integrity
+            const order = await manager.findOne(Order, {
+                where: { id: orderId, userId },
+                lock: { mode: 'pessimistic_write' }, // lock the row for update
+            })
+
+            if(!order) {
+                throw new NotFoundException(`Order with id ${orderId} not found for user ${userId}`);
+            }
+            if(order.status === 'filled' || order.status === 'canceled') {
+                throw new BadRequestException(`Order with id ${orderId} is already ${order.status} and cannot be canceled`);
+            }
+
+            // Remove from matching engine order book
+            await this.matchingEngine.cancelOrder(order.marketId, order.id);
+
+            // caculate unfilled amount
+
+            const unfilledQuantity = order.quantity - order.filledQuantity;
+            const unlockedAmount =
+                order.side === 'BUY' ? unfilledQuantity * Number(order.price): unfilledQuantity * (100 - Number(order.price));
+
+            // Unlock the funds
+            if(unlockedAmount > 0){
+                await this.walletService.unlockFunds(userId, unlockedAmount, `order-cancel-${orderId}`, manager);
+            }
+            // Update order status
+            order.status = 'canceled';
+            await manager.save(order);
+            
+            // publish order book update event to redis pubsub
+            const orderBook = this.matchingEngine.getOrderBook(order.marketId, order.contractType as any);
+           await this.pubSubService.publishOrderBook(order.marketId, orderBook);
+           this.logger.log(`Order cancelled: ${orderId}`);
+           return order;
+        });
+    }
+
+    /**
+     * Find users orders
+     */
+    async findUserOrders(userId: string, marketId?: string): Promise<Order[]> {
+        const where: any = {userId};
+        if(marketId) {
+            where.marketId = marketId;
+        }
+        return await this.orderRepository.find({
+            where,
+            relations: { market: true },
+            order: { createdAt: 'DESC' },
+            take: 100,
+        });
+    }
+    /**
+     * Find order by ID
+     */
+    async findOne(id: string): Promise<Order> {
+        const order = await this.orderRepository.findOne({ 
+        where: { id },
+        relations: { market: true },
+        });
+        
+        if (!order) {
+        throw new NotFoundException('Order not found');
+        }
+        
+        return order;
+    }
+
+    /**
+     * Get order book for a market
+     */
+    getOrderBook(marketId: string, contractType?: string) {
+        return this.matchingEngine.getOrderBook(marketId, contractType as any);
+    }
+
+}

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Repository, EntityManager } from 'typeorm';
 import { Trade } from './entities/trade.entities';
 
 @Injectable()
@@ -17,9 +17,9 @@ export class TradeService {
     /**
      * Creates a Trade record in the database (called when a buy and sell order are matched)
      */
-    async createTrade(tradeData: any): Promise<Trade> {
+    async createTrade(manager: EntityManager, tradeData: any): Promise<Trade> {
         // .create() builds a Trade entity object in memory — does NOT hit the database yet
-        const trade = this.tradeRepository.create({
+        const trade = manager.create(Trade, {
             marketId: tradeData.marketId,
             buyOrderId: tradeData.buyOrderId,
             sellOrderId: tradeData.sellOrderId,
@@ -31,7 +31,7 @@ export class TradeService {
         });
         // .save() executes the actual INSERT INTO trades (...) SQL query
         // and returns the saved entity with generated fields (id, createdAt, etc.)
-        return this.tradeRepository.save(trade);
+        return manager.save(Trade, trade);
     }
     /**
      * find trades for a market

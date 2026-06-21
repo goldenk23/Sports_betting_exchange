@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Repository, EntityManager } from 'typeorm';
 import { Position } from './entities/position.entity';
 import { TRADING_CONSTANTS } from '../common/constants';
 
@@ -18,6 +18,7 @@ export class PositionService {
      * called within a transaction after a trade is executed to update the buyer's and seller's positions.
      */
     async updatePosition(
+        manager: EntityManager,
         userId: string,
         marketId: string,
         contractType: string,
@@ -26,13 +27,13 @@ export class PositionService {
         side: string, 
     ): Promise<void> {
         // find or create position
-        let position = await this.positionRepository.findOne({
+        let position = await manager.findOne(Position, {
             where: { userId, marketId, contractType },
             lock: { mode: 'pessimistic_write' }, // lock the row for update to prevent race conditions
         });
 
         if(!position) {
-            position = this.positionRepository.create({
+            position = manager.create(Position, {
                 userId,
                 marketId,
                 contractType,
@@ -81,7 +82,7 @@ export class PositionService {
                 throw new Error(`Cannot sell ${quantity} contracts when only ${position.quantity} are available. Short selling is not supported in this implementation.`);
             }
         }
-        await this.positionRepository.save(position);
+        await manager.save(Position, position);
     }
     /**
      * Get user's positions
