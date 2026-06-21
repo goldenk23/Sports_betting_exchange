@@ -38,9 +38,6 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { getDatabaseConfig } from './config/database.config';
-// Services
-import { MatchingEngine } from './matching-engine/matching_engine';
-import { PubSubService } from './redis/pubsub.service';
 import { AuthModule } from './auth/auth.module';
 import { WalletModule } from './wallet/wallet.module';
 import {MarketModule} from './market/market.module';
@@ -80,19 +77,5 @@ import { PositionModule } from './position/position.module';
 
     
   ],
-
-  //services managed by this module
-  providers: [
-    {
-      provide: 'MATCHING_ENGINE',
-      useClass: MatchingEngine,
-    },
-    {
-      provide: 'PUBSUB_SERVICE',
-      useClass: PubSubService,
-    },
-  ],
-  //services that other modules can inject when they import AppModule
-  exports: ['MATCHING_ENGINE', 'PUBSUB_SERVICE'],
 })
 export class AppModule {}

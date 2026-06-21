@@ -1,8 +1,10 @@
 import { Controller, Post, Body, HttpCode, HttpStatus } from '@nestjs/common';
+import { ApiTags } from '@nestjs/swagger';
 import { AuthService } from './auth.service';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
 
+@ApiTags('Auth')
 @Controller('auth') //base route for all auth-related endpoints (e.g., /auth/register, /auth/login)
 export class AuthController {
     constructor(private authService: AuthService) {} //inject AuthService for handling business logic

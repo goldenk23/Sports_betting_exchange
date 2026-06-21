@@ -1,7 +1,9 @@
 import { Controller, Get, UseGuards, Request } from '@nestjs/common';
+import { ApiTags } from '@nestjs/swagger';
 import { PositionService } from './position.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 
+@ApiTags('Positions')
 @Controller('positions')
 @UseGuards(JwtAuthGuard)
 export class PositionController {

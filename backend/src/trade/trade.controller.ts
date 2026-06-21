@@ -1,7 +1,9 @@
 import { Controller, Get, Param, Query, UseGuards, Request } from '@nestjs/common';
+import { ApiTags } from '@nestjs/swagger';
 import { TradeService } from './trade.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 
+@ApiTags('Trades')
 @Controller('trades')
 export class TradeController {
     constructor(private readonly tradeService: TradeService) {}

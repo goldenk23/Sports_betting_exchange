@@ -122,12 +122,13 @@ export class PositionService {
      */
 
     async settlePosition(
+        manager: EntityManager,
         userId: string,
         marketId: string,
         contractType: string,
         resolution: boolean,
     ): Promise<number> {
-        const position = await this.positionRepository.findOne({
+        const position = await manager.findOne(Position, {
             where: { userId, marketId, contractType },
             lock: { mode: 'pessimistic_write' }, // lock the row for update to prevent
         })
@@ -151,7 +152,7 @@ export class PositionService {
         position.totalCost = 0;
         position.averageEntryPrice = 0;
 
-        await this.positionRepository.save(position);
+        await manager.save(Position, position);
         this.logger.log(
             `Settled position for user ${userId} in market ${marketId} with contract type ${contractType}. Final PnL: ${finalpnl}`
         );
