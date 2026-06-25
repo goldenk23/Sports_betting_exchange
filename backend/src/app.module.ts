@@ -40,10 +40,11 @@ import { ThrottlerModule } from '@nestjs/throttler';
 import { getDatabaseConfig } from './config/database.config';
 import { AuthModule } from './auth/auth.module';
 import { WalletModule } from './wallet/wallet.module';
-import {MarketModule} from './market/market.module';
+import { MarketModule } from './market/market.module';
 import { OrderModule } from './order/order.module';
 import { TradeModule } from './trade/trade.module';
 import { PositionModule } from './position/position.module';
+import { SettlementModule } from './settlement/settlement.module';
 
 @Module({
   // imports includes third party or global modules that this module depends on and shared modules 
@@ -55,6 +56,7 @@ import { PositionModule } from './position/position.module';
     OrderModule,
     TradeModule,
     PositionModule,
+    SettlementModule,
     ConfigModule.forRoot({
       isGlobal: true,
       envFilePath: '.env',
@@ -75,7 +77,7 @@ import { PositionModule } from './position/position.module';
       limit: 100,
     }]),
 
-    
+
   ],
 })
-export class AppModule {}
+export class AppModule { }

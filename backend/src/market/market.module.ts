@@ -1,12 +1,14 @@
-  import { Module } from '@nestjs/common';
+  import { Module , forwardRef} from '@nestjs/common';
   import { TypeOrmModule } from '@nestjs/typeorm';
   import { MarketController } from './market.controller';
   import { MarketService } from './market.service';
   import { Market } from './entities/market.entity';
+  import { SettlementModule } from '../settlement/settlement.module';
 
   @Module({
     imports: [
-        TypeOrmModule.forFeature([Market]) // This registers the Market entity with TypeORM, allowing us to inject the repository for this entity into our service.
+        TypeOrmModule.forFeature([Market]), // This registers the Market entity with TypeORM, allowing us to inject the repository for this entity into our service.
+        forwardRef(() => SettlementModule),
     ],
     controllers: [MarketController],
     providers: [MarketService],

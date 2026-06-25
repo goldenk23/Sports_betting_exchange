@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, BadRequestException, Logger, Inject } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, Logger, Inject, forwardRef } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource, EntityManager } from 'typeorm';
 import { Settlement } from './entities/settlement.entity';
@@ -24,6 +24,7 @@ export class SettlementService {
         private positionRepository: Repository<Position>,
         @InjectRepository(Order)
         private orderRepository: Repository<Order>,
+        @Inject(forwardRef(() => MarketService))
         private marketService: MarketService,
         private positionService: PositionService,
         private walletService: WalletService,

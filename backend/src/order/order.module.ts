@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Module, forwardRef } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Order } from './entities/order.entity';
 import { OrderService } from './order.service';
@@ -13,10 +13,10 @@ import { PubSubService } from '../redis/pubsub.service';
 @Module({
   imports: [
     TypeOrmModule.forFeature([Order]),
-    MarketModule,
-    WalletModule,
-    TradeModule,
-    PositionModule,
+    forwardRef(() => MarketModule),
+    forwardRef(() => WalletModule),
+    forwardRef(() => TradeModule),
+    forwardRef(() => PositionModule),
   ],
   controllers: [OrderController],
   providers: [
@@ -34,6 +34,6 @@ import { PubSubService } from '../redis/pubsub.service';
       useClass: PubSubService,
     },
   ],
-  exports: [OrderService, 'ORDER_PLACEMENT_SERVICE'],
+  exports: [OrderService, 'ORDER_PLACEMENT_SERVICE', 'MATCHING_ENGINE'],
 })
 export class OrderModule {}

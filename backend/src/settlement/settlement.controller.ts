@@ -1,7 +1,9 @@
 import { Controller, Get, Param, UseGuards } from '@nestjs/common';
+import { ApiTags } from '@nestjs/swagger';
 import { SettlementService } from './settlement.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 
+@ApiTags('Settlements')
 @Controller('settlements')
 @UseGuards(JwtAuthGuard)
 export class SettlementController {

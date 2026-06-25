@@ -1,21 +1,26 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, Inject, forwardRef, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Market } from './entities/market.entity';
 import { CreateMarketDto } from './dto/create-market.dto';
 import { ResolveMarketDto } from './dto/resolve-market.dto';
+import { SettlementService } from '../settlement/settlement.service';
 
 @Injectable()
 export class MarketService {
+    private readonly logger = new Logger(MarketService.name);
+
     constructor(
-        @InjectRepository(Market) //Tells NestJS: "Go find the TypeORM repository that was registered for the Market entity, and inject it here." This only works if TypeOrmModule.forFeature([Market]) is declared in the module.
+        @InjectRepository(Market) //Tells NestJS: "Go find the TypeORM repository that was registered for the Market entity, and inject it here." This only works if TypeOrmModule.forFeature([Market]) is declared in the module. It helps communicate with database without writing sql queries directly, and provides methods like save, find, findOne, delete, etc. to perform CRUD operations on the Market entity.
         private marketRepository: Repository<Market>,
-    ) {}
+        @Inject(forwardRef(() => SettlementService))
+        private settlementService: SettlementService,
+    ) { }
 
     /**
      *  create a new market
      */
-    async create (createMarketDto: CreateMarketDto): Promise<Market> {
+    async create(createMarketDto: CreateMarketDto): Promise<Market> {
         const market = this.marketRepository.create({
             ...createMarketDto,// spread operator copies all properties from createMarketDto into the new market object
             status: 'draft', // default status for new markets
@@ -34,11 +39,11 @@ export class MarketService {
         if (!market) {
             throw new NotFoundException(`Market with id ${id} not found`);
         }
-        if(market.status !== 'draft') {
+        if (market.status !== 'draft') {
             throw new BadRequestException(`Only markets in 'draft' status can be activated`);
         }
         market.status = 'active';
-        return  await this.marketRepository.save(market);
+        return await this.marketRepository.save(market);
     }
 
     /**
@@ -46,21 +51,39 @@ export class MarketService {
      */
 
     async resolve(id: string, resolveMarketDto: ResolveMarketDto): Promise<Market> {
-        const market = await this.marketRepository.findOne({ where: { id }});
+        const market = await this.marketRepository.findOne({ where: { id } });
+
         if (!market) {
             throw new NotFoundException(`Market with id ${id} not found`);
         }
-        market.status = 'resolved';
-        market.isResolved = resolveMarketDto.winningOutcome === 'YES';
+        if (market.status === 'RESOLVED') {
+            throw new BadRequestException(`Market with id ${id} is already resolved`);
+        }
+
+        market.status = 'RESOLVED';
+        const resolutionBool = resolveMarketDto.winningOutcome === 'YES';
+        market.isResolved = resolutionBool;
         market.resolutionDate = new Date();
-        return await this.marketRepository.save(market);
+
+        const savedMarket = await this.marketRepository.save(market);
+
+        // Trigger the settlement process
+        try {
+            await this.settlementService.settleMarket(id, resolutionBool);
+        } catch (err) {
+            const error = err as Error;
+            this.logger.error(`Settlement failed for market ${id}: ${error.message}`);
+            throw error;
+        }
+
+        return savedMarket;
     }
     /**
      * Find all active market
      * 
      */
     async findAllActive(): Promise<Market[]> {
-        return await this.marketRepository.find({ where: { status: 'active' },order: { createdAt: 'DESC' } });
+        return await this.marketRepository.find({ where: { status: 'active' }, order: { createdAt: 'DESC' } });
     }
 
     /**
@@ -104,7 +127,7 @@ export class MarketService {
      */
     async delete(id: string): Promise<void> {
         const market = await this.marketRepository.findOne({ where: { id } });
-        if(market.status !== 'draft') {
+        if (market.status !== 'draft') {
             throw new BadRequestException(`Only markets in 'draft' status can be deleted`);
         }
         await this.marketRepository.delete(id);
