@@ -1,5 +1,5 @@
 import { Controller, Get, Param, Query, UseGuards, Request } from '@nestjs/common';
-import { ApiTags } from '@nestjs/swagger';
+import { ApiTags, ApiBearerAuth } from '@nestjs/swagger';
 import { TradeService } from './trade.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 
@@ -18,6 +18,7 @@ export class TradeController {
 
     @Get( 'my-trade' )
     @UseGuards(JwtAuthGuard)
+    @ApiBearerAuth('JWT-auth')
     async findByUser(
         @Request() req,
         @Query('limit') limit?: number

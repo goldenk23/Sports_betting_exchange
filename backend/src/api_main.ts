@@ -44,9 +44,11 @@ import { ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app.module';
-
+import { AllExceptionsFilter } from './common/filters/http-exception.filter';
+import { Logger } from '@nestjs/common';
 
 async function bootstrap() {
+  const logger = new Logger('Bootstrap');
   const app = await NestFactory.create(AppModule);
   const configService = app.get(ConfigService);
 
@@ -70,6 +72,29 @@ async function bootstrap() {
       },
     }),
   );
+
+
+ // Global exception filter
+  app.useGlobalFilters(new AllExceptionsFilter());
+
+  
+  
+  // Enable graceful shutdown
+  app.enableShutdownHooks();
+
+  // Handle shutdown signals
+  process.on('SIGTERM', async () => {
+    logger.log('SIGTERM received, closing application gracefully...');
+    await app.close();
+    process.exit(0);
+  });
+
+  process.on('SIGINT', async () => {
+    logger.log('SIGINT received, closing application gracefully...');
+    await app.close();
+    process.exit(0);
+  });
+
 
   // Swagger API Documentation
   const swaggerConfig = new DocumentBuilder()
@@ -100,4 +125,7 @@ async function bootstrap() {
   console.log(`📖 Swagger docs: http://localhost:${port}/api/v1/docs`);
 }
 
-bootstrap();
+bootstrap().catch((error) => {
+  console.error('Failed to start application:', error);
+  process.exit(1);
+});

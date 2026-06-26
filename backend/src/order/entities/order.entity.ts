@@ -43,15 +43,15 @@ export class Order {
     market: Market;
 
     // 'BUY' or 'SELL' — which side of the trade this order is on
-    @Column({ name: 'orderSide', length: 10 })
+    @Column({ name: 'side', length: 10 })
     side: string;
 
     // 'YES' or 'NO' — which contract type the user wants to trade
-    @Column({ name: 'contractType', length: 10})
+    @Column({ name: 'contract_type', length: 10})
     contractType: string;
 
-    // The price the user is willing to buy/sell at (high precision for accuracy)
-    @Column({ name: 'price', type: 'decimal', precision: 18, scale: 8 })
+    // The price the user is willing to buy/sell at (matches schema: decimal(5,2))
+    @Column({ name: 'price', type: 'decimal', precision: 5, scale: 2 })
     price: number;
 
     // Total number of contracts the user wants to trade
@@ -60,7 +60,7 @@ export class Order {
 
     // How many contracts have been matched so far (supports partial fills)
     // Starts at 0, increases as trades execute against this order
-    @Column({ name: 'filledQuantity', type: 'integer', default: 0 })
+    @Column({ name: 'filled_quantity', type: 'integer', default: 0 })
     filledQuantity: number;
 
     // Order lifecycle: 'pending' → 'partial' → 'filled' or 'cancelled'

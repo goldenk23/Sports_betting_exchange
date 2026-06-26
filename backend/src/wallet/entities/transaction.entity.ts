@@ -30,13 +30,13 @@ export class Transaction {
     @Index()
     type: string; // e.g., 'deposit', 'withdrawal', 'transfer'
 
-    @Column({type: 'decimal', precision: 10, scale: 2})
+    @Column({type: 'decimal', precision: 15, scale: 2})
     amount: number;
 
-    @Column({ name: 'balance_before', type: 'decimal', precision: 10, scale: 2 })
+    @Column({ name: 'balance_before', type: 'decimal', precision: 15, scale: 2 })
     balanceBefore: number;
 
-    @Column({ name: 'balance_after', type: 'decimal', precision: 10, scale: 2 })
+    @Column({ name: 'balance_after', type: 'decimal', precision: 15, scale: 2 })
     balanceAfter: number;
 
     @Column({name: 'reference_id', type: 'uuid', nullable: true})

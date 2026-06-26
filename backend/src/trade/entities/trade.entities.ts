@@ -66,11 +66,11 @@ export class Trade {
     seller: User;
 
     // 'YES' or 'NO' — which side of the contract this trade is for
-    @Column({ name: 'contractType', length: 10})
+    @Column({ name: 'contract_type', length: 10})
     contractType: string;
 
-    // Trade price with high precision (up to 8 decimal places)
-    @Column({ name: 'price', type: 'decimal', precision: 18, scale: 8 })
+    // Trade price (matches schema: decimal(5,2))
+    @Column({ name: 'price', type: 'decimal', precision: 5, scale: 2 })
     price: number;
 
     // Number of contracts traded

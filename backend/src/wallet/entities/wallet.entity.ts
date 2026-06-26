@@ -28,10 +28,10 @@ export class Wallet {
     @JoinColumn({ name: 'user_id' })
     user: User;
 
-    @Column({type: 'decimal', precision: 10, scale: 2, default: 0})
+    @Column({type: 'decimal', precision: 15, scale: 2, default: 0})
     balance: number;
 
-    @Column({name: 'locked_balance', type: 'decimal', precision: 10, scale: 2, default: 0})
+    @Column({name: 'locked_balance', type: 'decimal', precision: 15, scale: 2, default: 0})
     lockedBalance: number;
 
     @CreateDateColumn({name: 'created_at'})

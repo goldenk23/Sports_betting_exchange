@@ -135,6 +135,20 @@ export class OrderService {
                         'SELL'
                     );
 
+                    // persist the resting (maker) order row.
+                    // The incoming order is the taker; the maker is the other side of the trade.
+                    // The engine fills the maker in memory only, so its DB row must be updated here.
+                    const makerOrderId = trade.buyOrderId === order.id ? trade.sellOrderId : trade.buyOrderId;
+                    const makerOrder = await manager.findOne(Order, { where: { id: makerOrderId } });
+                    if (makerOrder) {
+                        makerOrder.filledQuantity = Number(makerOrder.filledQuantity) + trade.quantity;
+                        makerOrder.status =
+                            makerOrder.filledQuantity >= makerOrder.quantity
+                                ? OrderStatus.FILLED
+                                : OrderStatus.PARTIAL;
+                        await manager.save(makerOrder);
+                    }
+
                     // update market stats
                     await this.marketService.updateStatus(
                         trade.marketId,
@@ -193,7 +207,7 @@ export class OrderService {
             if(!order) {
                 throw new NotFoundException(`Order with id ${orderId} not found for user ${userId}`);
             }
-            if(order.status === 'filled' || order.status === 'canceled') {
+            if(order.status === OrderStatus.FILLED || order.status === OrderStatus.CANCELLED) {
                 throw new BadRequestException(`Order with id ${orderId} is already ${order.status} and cannot be canceled`);
             }
 
@@ -211,7 +225,7 @@ export class OrderService {
                 await this.walletService.unlockFunds(userId, unlockedAmount, `order-cancel-${orderId}`, manager);
             }
             // Update order status
-            order.status = 'canceled';
+            order.status = OrderStatus.CANCELLED;
             await manager.save(order);
             
             // publish order book update event to redis pubsub

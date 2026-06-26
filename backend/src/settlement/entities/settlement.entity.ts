@@ -27,7 +27,7 @@ export class Settlement {
     @Column({ name: 'total_positions', type: 'integer'})// this column will store the total number of positions in the settlement, which physically represents the total number of bets placed on the market.
     totalPositions: number;
 
-    @Column({ name: 'total_payout', type: 'decimal', precision: 10, scale: 2 })// this column will store the total payout amount for the settlement, which physically represents the total amount of money that needs to be paid out to the winning positions.
+    @Column({ name: 'total_payout', type: 'decimal', precision: 15, scale: 2 })// this column will store the total payout amount for the settlement, which physically represents the total amount of money that needs to be paid out to the winning positions.
     totalPayout: number;
     
     @Column({ type: 'jsonb', nullable: true })// this column will store the payout distribution for the settlement, which physically represents how the total payout amount is distributed among the winning positions.

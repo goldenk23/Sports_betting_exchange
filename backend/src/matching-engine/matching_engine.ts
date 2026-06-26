@@ -114,7 +114,7 @@ export class MatchingEngine {
         const isTakerBuyer = takerOrder.side === 'BUY';
         return {
             id: uuidv4(),
-            marketId: takerOrder.marketId,// takerOrder because they are the one initiating the trade, and we want to record the marketId from their perspective
+            marketId: takerOrder.marketId,// takerOrder because they are the one init`iating the trade, and we want to record the marketId from their perspective
             buyOrderId: isTakerBuyer ? takerOrder.id : makerOrder.id,
             sellOrderId: isTakerBuyer ? makerOrder.id : takerOrder.id,
             buyerId: isTakerBuyer ? takerOrder.userId : makerOrder.userId,
