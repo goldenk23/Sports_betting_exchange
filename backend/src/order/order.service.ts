@@ -164,9 +164,17 @@ export class OrderService {
                     this.logger.log(`Trade executed and processed for trade ID ${savedTrade.id} between buyer ${trade.buyerId} and seller ${trade.sellerId}`);
                 }
 
-                    // update order status
-                    order.filledQuantity += matchingOrder.filledQuantity;
-                    order.status = matchingOrder.status;
+                    // update order status. The engine fills a *copy* of the order, not the
+                    // input object, so the authoritative fill state is on matchResult:
+                    // remainingOrder is null when the taker is fully filled, otherwise it
+                    // carries the up-to-date filledQuantity/status.
+                    if (matchResult.remainingOrder) {
+                        order.filledQuantity = Number(matchResult.remainingOrder.filledQuantity);
+                        order.status = matchResult.remainingOrder.status;
+                    } else {
+                        order.filledQuantity = Number(order.quantity);
+                        order.status = OrderStatus.FILLED;
+                    }
 
                     await manager.save(order);
 
