@@ -46,6 +46,7 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app.module';
 import { AllExceptionsFilter } from './common/filters/http-exception.filter';
 import { Logger } from '@nestjs/common';
+import { RedisIoAdapter } from './redis/redis-io.adapter';
 
 async function bootstrap() {
   const logger = new Logger('Bootstrap');
@@ -74,11 +75,11 @@ async function bootstrap() {
   );
 
 
- // Global exception filter
+  // Global exception filter
   app.useGlobalFilters(new AllExceptionsFilter());
 
-  
-  
+
+
   // Enable graceful shutdown
   app.enableShutdownHooks();
 
@@ -118,10 +119,17 @@ async function bootstrap() {
   const document = SwaggerModule.createDocument(app, swaggerConfig);
   SwaggerModule.setup('api/v1/docs', app, document);
 
+  // setup resis adapter for WebSocket
+  const redisIoAdapter = new RedisIoAdapter(app);// Create a new instance of the RedisIoAdapter, passing the NestJS application instance to it. This adapter will handle WebSocket connections using Redis for message broadcasting.
+  await redisIoAdapter.connectToRedis(configService);
+  app.useWebSocketAdapter(redisIoAdapter);
+
+
   const port = configService.get('PORT') || 3001;
   await app.listen(port);
   console.log(`🚀 Application running on: http://localhost:${port}`);
   console.log(`📚 API available at: http://localhost:${port}/api/v1`);
+  console.log(`🔌 WebSocket available at: ws://localhost:${port}`);
   console.log(`📖 Swagger docs: http://localhost:${port}/api/v1/docs`);
 }
 

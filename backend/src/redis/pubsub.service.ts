@@ -46,7 +46,7 @@ export class PubSubService implements OnModuleInit, OnModuleDestroy {
             this.subscriber.connect(),
             this.publisher.connect(),
         ]);
-        console.log('Redis Pub/Sub service initialized and connected to Redis server.');
+        console.log('✅ Redis PubSub Service connected');
     }
     // On module destruction, we ensure that all Redis clients are properly disconnected to free up resources and avoid potential memory leaks.
     async onModuleDestroy() {

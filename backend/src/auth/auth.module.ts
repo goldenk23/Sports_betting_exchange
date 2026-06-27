@@ -125,6 +125,7 @@ import { Wallet } from '../wallet/entities/wallet.entity';
   exports: [
     AuthService,   // Other modules can use auth logic
     JwtStrategy,   // Other modules can protect routes with JWT
+    JwtModule,     // Other modules can use JwtService (e.g., WebSocket auth)
   ],
 })
 export class AuthModule {}

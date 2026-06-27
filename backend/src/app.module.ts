@@ -46,6 +46,7 @@ import { TradeModule } from './trade/trade.module';
 import { PositionModule } from './position/position.module';
 import { SettlementModule } from './settlement/settlement.module';
 import { HealthModule } from './health/health.module';
+import { GatewayModule } from './gateway/gateway.module';
 
 @Module({
   // imports includes third party or global modules that this module depends on and shared modules 
@@ -59,6 +60,7 @@ import { HealthModule } from './health/health.module';
     PositionModule,
     SettlementModule,
     HealthModule,
+    GatewayModule,GatewayModule,
     ConfigModule.forRoot({
       isGlobal: true,
       envFilePath: '.env',
