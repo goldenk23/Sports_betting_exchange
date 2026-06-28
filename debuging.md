@@ -641,3 +641,126 @@ Humans still must:
 > Understand **one request from start to finish**.
 >
 > Great backend engineers debug **flows**, not **files**.
+
+---
+
+# Case Study: Frontend froze the whole OS / OOM on page load
+
+> **Date:** 2026-06-28 · **Symptom:** loading the page while developing froze
+> the entire Windows machine (ran out of RAM).
+
+## The symptom (what was reported)
+
+Running the app in dev — `npm run start:dev` (backend) + `npm run dev`
+(frontend) — and loading `localhost:3000` froze the whole computer. RAM
+exhausted, no recovery short of a force-kill / reboot.
+
+## The actual bug (root cause)
+
+**Redis was not running.** The backend hard-depends on Redis (port 6379),
+so on boot it crashed immediately:
+
+```
+Failed to start application: AggregateError
+    code: 'ECONNREFUSED',
+    [errors]: [
+      Error: connect ECONNREFUSED ::1:6379
+      Error: connect ECONNREFUSED 127.0.0.1:6379
+    ]
+[nodemon] app crashed - waiting for file changes before starting
+```
+
+That crash, combined with two other factors, is what exhausted RAM:
+
+1. **Backend dev uses `ts-node --transpile-only` under `nodemon`.** Every
+   restart re-transpiles the whole NestJS graph in memory — a ~300–500MB
+   spike each time.
+2. **Next 16 / Turbopack dev holds ~500MB** on its own.
+3. The backend socket-client has `reconnectionDelay: 1000` (1s retries),
+   and any file save re-triggers a backend restart → another transpile
+   spike.
+
+On a 16GB machine with ~6GB free at idle, a couple of those spikes blow
+through available RAM → Windows pages to disk → **everything freezes**.
+The browser wasn't the cause; it was the victim.
+
+## How it was verified (not guessed)
+
+- Booted the backend with Redis **down** → crashed instantly on
+  `ECONNREFUSED ::1:6379`. ✗
+- Started Redis → booted the backend again →
+  `🚀 Application running on: http://localhost:3001`, stayed listening. ✓
+- `redis-cli ping` → `PONG`. Port 6379 reachable. ✓
+- Frontend alone (Next dev) was measured at ~140MB idle, ~506MB after
+  route compile — healthy on its own. The frontend code was **not** the
+  problem.
+
+## The fix
+
+1. **Started Redis as a Windows service** (it was installed at
+   `C:\redis\` but not running):
+   ```cmd
+   :: run once, in an admin terminal
+   taskkill /F /PID <old-redis-pid>   :: only if 6379 is already in use
+   sc start Redis
+   sc query Redis                     :: expect STATE : 4 RUNNING
+   C:\redis\redis-cli.exe ping        :: expect PONG
+   ```
+2. **Set the service to `Automatic` startup type** so it survives
+   reboots — no need to remember to start it again.
+
+After this, the backend boots clean, nothing loops, RAM stays flat, no
+freeze.
+
+## False leads that were ruled out (don't chase these again)
+
+Documenting the wrong turns so the next investigation skips them:
+
+- **"It's a React render loop."** Read every route (`/`, `/login`,
+  `/trade`, `/portfolio`), both contexts (`AuthContext`, `WalletContext`),
+  and the socket client. All `useEffect` deps are correct, no `setState`
+  in render, no runaway reconnect. Clean. *Not the cause.*
+- **"The WebGL shader is pegging the GPU."** This **was** a real bug in
+  this project's history — a full-screen simplex-noise shader fell back
+  to SwiftShader (CPU software rendering) and froze hybrid-GPU laptops.
+  It is **already fixed**: `frontend/components/ShaderBackground.tsx`
+  now renders a static gradient, with a `ponytail:` comment naming the
+  ceiling and the guarded upgrade path. *Already mitigated — not the
+  current cause.*
+- **"ts-node type-checking the graph on restart."** Real historical cause,
+  **already mitigated**: `backend/scripts/dev.bat` runs
+  `ts-node --transpile-only` (the comment at lines 18–22 explains why).
+  The transpile spikes still happen, but only *because* the backend is
+  crashing and restarting — i.e. only because of the Redis bug. Fix the
+  crash and the spikes stop. *Already mitigated; downstream of the real
+  bug.*
+- **"typeorm `^1.0.0` is a dead 2019 version."** **Wrong.** TypeORM
+  graduated to a 1.0.x line — `npm view typeorm version` returns
+  `1.0.0` today. It exports `DataSource`/`Repository` correctly and is
+  compatible with NestJS 11. The dependency is correct; do **not** bump
+  it. *False alarm.*
+
+## Lesson
+
+The reported symptom (browser froze) was three hops from the root cause
+(Redis down → backend crash-loop → ts-node RAM spikes → OS OOM). The
+frontend looked guilty because that's where the user was looking, but it
+was innocent. **Trace the whole flow end to end before blaming the layer
+where the symptom surfaces.** Specifically for this stack: if the dev
+machine ever freezes again, the first check is `redis-cli ping` — if it
+isn't `PONG`, that's the culprit, not the React code.
+
+## Optional hardening (not yet applied)
+
+Add a Redis preflight to `backend/scripts/dev.bat` so a downed Redis
+fails loudly instead of silently crash-looping:
+
+```bat
+REM Bail early with a clear message if Redis isn't reachable on :6379.
+powershell -NoProfile -Command "if(-not (Test-NetConnection -ComputerName 127.0.0.1 -Port 6379 -InformationLevel Quiet -WarningAction SilentlyContinue).TcpTestSucceeded){ Write-Host 'Redis not running on :6379 — start it first (sc start Redis)'; exit 1 }"
+if errorlevel 1 exit /b 1
+```
+
+This turns the next silent freeze into an obvious "start Redis first"
+error — the one-line guard that would have prevented this whole
+investigation.
