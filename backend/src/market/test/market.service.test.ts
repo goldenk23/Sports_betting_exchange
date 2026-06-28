@@ -60,7 +60,7 @@ describe('MarketService', () => {
 
       const result = await service.resolve('m1', { winningOutcome: 'YES' } as any);
 
-      expect(result.status).toBe('RESOLVED');
+      expect(result.status).toBe('resolved');
       expect(result.isResolved).toBe(true);
       expect(settlementService.settleMarket).toHaveBeenCalledWith('m1', true);
     });
@@ -74,7 +74,7 @@ describe('MarketService', () => {
 
     it('rejects re-resolving an already resolved market', async () => {
       const { service, marketRepository } = makeService();
-      marketRepository.findOne.mockResolvedValue({ id: 'm1', status: 'RESOLVED' });
+      marketRepository.findOne.mockResolvedValue({ id: 'm1', status: 'resolved' });
       await expect(service.resolve('m1', { winningOutcome: 'YES' } as any)).rejects.toThrow(BadRequestException);
     });
 

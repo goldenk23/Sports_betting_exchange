@@ -16,7 +16,7 @@ export class TradeController {
         return this.tradeService.findTradesByMarket(marketId, limit);
     }
 
-    @Get( 'my-trade' )
+    @Get( 'my-trades' )
     @UseGuards(JwtAuthGuard)
     @ApiBearerAuth('JWT-auth')
     async findByUser(

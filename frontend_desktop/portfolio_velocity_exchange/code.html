@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Portfolio Management - Velocity Exchange</title>
+<!-- Material Symbols -->
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<!-- Google Fonts: Inter and JetBrains Mono -->
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<!-- Tailwind CSS -->
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<!-- Tailwind Config injected from instructions -->
+<script id="tailwind-config">
+        tailwind.config = {
+          darkMode: "class",
+          theme: {
+            extend: {
+              "colors": {
+                      "on-tertiary-fixed": "#001e2f",
+                      "secondary-fixed-dim": "#ffb2b7",
+                      "on-primary-fixed-variant": "#005236",
+                      "on-secondary-fixed": "#40000d",
+                      "inverse-on-surface": "#313032",
+                      "on-secondary-container": "#ffc2c4",
+                      "inverse-surface": "#e5e1e4",
+                      "tertiary-container": "#23acf1",
+                      "on-primary": "#003824",
+                      "tertiary": "#89ceff",
+                      "tertiary-fixed": "#c9e6ff",
+                      "outline-variant": "#3c4a42",
+                      "on-surface": "#e5e1e4",
+                      "error-container": "#93000a",
+                      "surface": "#131315",
+                      "on-error-container": "#ffdad6",
+                      "surface-container-lowest": "#0e0e10",
+                      "primary-fixed": "#6ffbbe",
+                      "surface-container-high": "#2a2a2c",
+                      "on-tertiary-container": "#003d59",
+                      "surface-container-highest": "#353437",
+                      "inverse-primary": "#006c49",
+                      "on-primary-container": "#00422b",
+                      "surface-variant": "#353437",
+                      "primary": "#4edea3",
+                      "secondary-container": "#b50036",
+                      "secondary-fixed": "#ffdadb",
+                      "surface-bright": "#39393b",
+                      "primary-container": "#10b981",
+                      "on-surface-variant": "#bbcabf",
+                      "tertiary-fixed-dim": "#89ceff",
+                      "on-background": "#e5e1e4",
+                      "surface-dim": "#131315",
+                      "on-secondary": "#67001b",
+                      "on-secondary-fixed-variant": "#92002a",
+                      "surface-tint": "#4edea3",
+                      "outline": "#86948a",
+                      "surface-container-low": "#1c1b1d",
+                      "on-tertiary": "#00344d",
+                      "secondary": "#ffb2b7",
+                      "on-primary-fixed": "#002113",
+                      "surface-container": "#201f22",
+                      "error": "#ffb4ab",
+                      "background": "#131315",
+                      "on-tertiary-fixed-variant": "#004c6e",
+                      "primary-fixed-dim": "#4edea3",
+                      "on-error": "#690005"
+              },
+              "borderRadius": {
+                      "DEFAULT": "0.125rem",
+                      "lg": "0.25rem",
+                      "xl": "0.5rem",
+                      "full": "0.75rem"
+              },
+              "spacing": {
+                      "gutter": "12px",
+                      "unit": "4px",
+                      "component-padding-x": "12px",
+                      "container-margin": "16px",
+                      "component-padding-y": "8px"
+              },
+              "fontFamily": {
+                      "body-md": [
+                              "Inter"
+                      ],
+                      "headline-md": [
+                              "Inter"
+                      ],
+                      "display-lg": [
+                              "Inter"
+                      ],
+                      "data-lg": [
+                              "JetBrains Mono"
+                      ],
+                      "data-md": [
+                              "JetBrains Mono"
+                      ],
+                      "label-xs": [
+                              "Inter"
+                      ]
+              },
+              "fontSize": {
+                      "body-md": [
+                              "14px",
+                              {
+                                      "lineHeight": "1.5",
+                                      "fontWeight": "400"
+                              }
+                      ],
+                      "headline-md": [
+                              "20px",
+                              {
+                                      "lineHeight": "1.4",
+                                      "fontWeight": "600"
+                              }
+                      ],
+                      "display-lg": [
+                              "32px",
+                              {
+                                      "lineHeight": "1.2",
+                                      "letterSpacing": "-0.02em",
+                                      "fontWeight": "700"
+                              }
+                      ],
+                      "data-lg": [
+                              "18px",
+                              {
+                                      "lineHeight": "1",
+                                      "fontWeight": "600"
+                              }
+                      ],
+                      "data-md": [
+                              "14px",
+                              {
+                                      "lineHeight": "1",
+                                      "fontWeight": "500"
+                              }
+                      ],
+                      "label-xs": [
+                              "11px",
+                              {
+                                      "lineHeight": "1",
+                                      "letterSpacing": "0.05em",
+                                      "fontWeight": "600"
+                              }
+                      ]
+              }
+      },
+          },
+        }
+    </script>
+<style>
+        .glass-card {
+            background-color: rgba(24, 24, 27, 0.5); /* Zinc-900 at 50% */
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(39, 39, 42, 0.5); /* Zinc-800 at 50% */
+        }
+        .data-font {
+            font-family: 'JetBrains Mono', monospace;
+        }
+    </style>
+</head>
+<body class="bg-background text-on-background font-body-md min-h-screen pt-14">
+<!-- Shared Component: TopNavBar -->
+<nav class="fixed top-0 w-full z-50 flex justify-between items-center px-gutter h-14 bg-surface/50 dark:bg-surface/50 backdrop-blur-xl border-b border-outline-variant/30 text-primary dark:text-primary transition-transform duration-200">
+<!-- Search Bar (on_left logically, but keeping logo left-most for standard UX) -->
+<div class="flex items-center gap-6">
+<div class="text-headline-md font-headline-md font-bold text-primary dark:text-primary tracking-tight">TradeX</div>
+<div class="hidden md:flex gap-4">
+<a class="text-on-surface-variant font-body-md hover:text-primary transition-colors duration-200 flex items-center h-full" href="#">Markets</a>
+<a class="text-primary font-bold border-b-2 border-primary pb-1 hover:text-primary transition-colors duration-200 flex items-center h-full" href="#">Portfolio</a>
+<a class="text-on-surface-variant font-body-md hover:text-primary transition-colors duration-200 flex items-center h-full" href="#">Activity</a>
+</div>
+</div>
+<div class="flex items-center gap-4">
+<!-- Trailing Actions -->
+<div class="hidden md:flex items-center gap-4 mr-4">
+<span class="text-primary font-data-md data-font">₹42,500.00</span>
+<span class="text-on-surface-variant font-data-md data-font text-xs opacity-70">Locked: ₹12,000</span>
+</div>
+<!-- Trailing Icons -->
+<button class="hover:text-primary transition-colors duration-200">
+<span class="material-symbols-outlined" data-icon="notifications">notifications</span>
+</button>
+<button class="hover:text-primary transition-colors duration-200 mr-2">
+<span class="material-symbols-outlined" data-icon="account_balance_wallet">account_balance_wallet</span>
+</button>
+<!-- Profile Image -->
+<div class="w-8 h-8 rounded-full bg-surface-container overflow-hidden border border-outline-variant/30 flex-shrink-0 cursor-pointer">
+<img alt="User Profile" class="w-full h-full object-cover" data-alt="A macro photography style close up shot of a high tech user interface profile avatar glowing with vibrant neon colors against a dark background. Very detailed. Futuristic aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCCoo0frd4RDdyJ631k3HIfam_gvT1UAecfgLp0Xu5h-0SDYnGuiaMXICadwh__-JPw9zzkq0FaAiiWm__6Amr0rfhyJHqpH25wB6ugM4GLoiBoWl3oMV48aDJewi5zDrTuo0L8jYXizOQI8rd54zCktWAKVsVCKOfmpbQdm2bxN9Mx6c975Rv1zWobUFGody9X4jzquGxX_K-lIyutoBVrVP3ChVw1jHhcGkHk2iZ8fxnGoEuutSHuTN3-YvO2wcJ3H6Bpn61pBXuM"/>
+</div>
+</div>
+</nav>
+<!-- Main Layout Grid -->
+<main class="container mx-auto px-container-margin py-8 md:grid md:grid-cols-12 md:gap-gutter max-w-7xl">
+<!-- Hero Section: Portfolio Overview (Spans full width) -->
+<section class="col-span-12 mb-8 glass-card rounded-xl p-6">
+<h1 class="text-headline-md font-headline-md text-on-surface mb-6">Portfolio Overview</h1>
+<div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+<!-- Total Net Worth -->
+<div class="flex flex-col">
+<span class="text-label-xs font-label-xs text-on-surface-variant mb-2 uppercase tracking-widest">Total Net Worth</span>
+<span class="text-display-lg font-display-lg text-primary data-font">₹54,500.00</span>
+</div>
+<!-- Day PnL -->
+<div class="flex flex-col border-t md:border-t-0 md:border-l border-outline-variant/30 pt-4 md:pt-0 md:pl-6">
+<span class="text-label-xs font-label-xs text-on-surface-variant mb-2 uppercase tracking-widest">Day PnL</span>
+<div class="flex items-center gap-2">
+<span class="text-display-lg font-display-lg text-primary data-font">+₹1,240.50</span>
+<span class="material-symbols-outlined text-primary bg-primary/10 rounded-full p-1 text-sm">trending_up</span>
+</div>
+</div>
+<!-- All-time PnL -->
+<div class="flex flex-col border-t md:border-t-0 md:border-l border-outline-variant/30 pt-4 md:pt-0 md:pl-6">
+<span class="text-label-xs font-label-xs text-on-surface-variant mb-2 uppercase tracking-widest">All-time PnL</span>
+<div class="flex items-center gap-2">
+<span class="text-display-lg font-display-lg text-primary data-font">+₹8,450.00</span>
+<span class="material-symbols-outlined text-primary bg-primary/10 rounded-full p-1 text-sm">trending_up</span>
+</div>
+</div>
+</div>
+</section>
+<!-- Main Content Area (Left Col on Desktop) -->
+<div class="col-span-12 lg:col-span-8 flex flex-col gap-6">
+<!-- Active Positions -->
+<section class="glass-card rounded-xl p-6 flex flex-col h-full">
+<div class="flex justify-between items-center mb-6">
+<h2 class="text-headline-md font-headline-md text-on-surface">Active Positions</h2>
+<button class="text-label-xs font-label-xs text-primary hover:text-primary-fixed transition-colors uppercase tracking-widest">View All</button>
+</div>
+<div class="overflow-x-auto">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="border-b border-outline-variant/30 text-label-xs font-label-xs text-on-surface-variant uppercase tracking-widest">
+<th class="pb-3 pr-4 font-normal">Market</th>
+<th class="pb-3 px-4 font-normal text-center">Type</th>
+<th class="pb-3 px-4 font-normal text-right">Qty</th>
+<th class="pb-3 px-4 font-normal text-right">Entry</th>
+<th class="pb-3 px-4 font-normal text-right">Market</th>
+<th class="pb-3 pl-4 font-normal text-right">PnL</th>
+</tr>
+</thead>
+<tbody class="text-body-md font-body-md divide-y divide-outline-variant/10">
+<!-- Position Row 1 -->
+<tr class="hover:bg-surface-variant/20 transition-colors group">
+<td class="py-4 pr-4">
+<div class="font-medium text-on-surface truncate max-w-[200px]">IND vs AUS - T20 World Cup Final</div>
+<div class="text-label-xs text-on-surface-variant mt-1">Cricket</div>
+</td>
+<td class="py-4 px-4 text-center">
+<span class="inline-block px-2 py-1 bg-emerald-500/10 text-emerald-400 text-label-xs font-label-xs rounded border border-emerald-500/20">YES</span>
+</td>
+<td class="py-4 px-4 text-right data-font">150</td>
+<td class="py-4 px-4 text-right data-font text-on-surface-variant">₹45.00</td>
+<td class="py-4 px-4 text-right data-font text-on-surface">₹62.00</td>
+<td class="py-4 pl-4 text-right">
+<div class="data-font text-emerald-400 font-medium">+₹2,550.00</div>
+</td>
+</tr>
+<!-- Position Row 2 -->
+<tr class="hover:bg-surface-variant/20 transition-colors group">
+<td class="py-4 pr-4">
+<div class="font-medium text-on-surface truncate max-w-[200px]">BTC to hit $70k by EOM</div>
+<div class="text-label-xs text-on-surface-variant mt-1">Crypto</div>
+</td>
+<td class="py-4 px-4 text-center">
+<span class="inline-block px-2 py-1 bg-rose-500/10 text-rose-400 text-label-xs font-label-xs rounded border border-rose-500/20">NO</span>
+</td>
+<td class="py-4 px-4 text-right data-font">50</td>
+<td class="py-4 px-4 text-right data-font text-on-surface-variant">₹80.00</td>
+<td class="py-4 px-4 text-right data-font text-on-surface">₹85.00</td>
+<td class="py-4 pl-4 text-right">
+<div class="data-font text-rose-400 font-medium">-₹250.00</div>
+</td>
+</tr>
+<!-- Position Row 3 -->
+<tr class="hover:bg-surface-variant/20 transition-colors group">
+<td class="py-4 pr-4">
+<div class="font-medium text-on-surface truncate max-w-[200px]">US Election Winner</div>
+<div class="text-label-xs text-on-surface-variant mt-1">Politics</div>
+</td>
+<td class="py-4 px-4 text-center">
+<span class="inline-block px-2 py-1 bg-emerald-500/10 text-emerald-400 text-label-xs font-label-xs rounded border border-emerald-500/20">YES</span>
+</td>
+<td class="py-4 px-4 text-right data-font">200</td>
+<td class="py-4 px-4 text-right data-font text-on-surface-variant">₹30.00</td>
+<td class="py-4 px-4 text-right data-font text-on-surface">₹30.00</td>
+<td class="py-4 pl-4 text-right">
+<div class="data-font text-on-surface-variant font-medium">₹0.00</div>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<!-- Order History -->
+<section class="glass-card rounded-xl p-6 flex flex-col h-full">
+<div class="flex justify-between items-center mb-6 border-b border-outline-variant/30 pb-4">
+<h2 class="text-headline-md font-headline-md text-on-surface">Order History</h2>
+<!-- Tabs -->
+<div class="flex gap-4">
+<button class="text-label-xs font-label-xs text-primary border-b-2 border-primary pb-1 uppercase tracking-widest">Open</button>
+<button class="text-label-xs font-label-xs text-on-surface-variant hover:text-on-surface pb-1 uppercase tracking-widest transition-colors">Filled</button>
+<button class="text-label-xs font-label-xs text-on-surface-variant hover:text-on-surface pb-1 uppercase tracking-widest transition-colors">Cancelled</button>
+</div>
+</div>
+<div class="flex flex-col gap-4">
+<!-- Order Item -->
+<div class="flex items-center justify-between p-4 bg-surface-container/30 rounded-lg border border-outline-variant/10 hover:border-outline-variant/30 transition-colors">
+<div class="flex items-center gap-4">
+<div class="w-10 h-10 rounded-full bg-surface-container-high flex items-center justify-center text-on-surface-variant">
+<span class="material-symbols-outlined text-sm">schedule</span>
+</div>
+<div>
+<div class="font-medium text-on-surface text-sm mb-1">Limit BUY (YES) - IND vs AUS</div>
+<div class="text-label-xs text-on-surface-variant data-font">100 qty @ ₹40.00</div>
+</div>
+</div>
+<div class="text-right">
+<div class="text-sm font-medium text-amber-400 mb-1">Pending</div>
+<button class="text-label-xs text-on-surface-variant hover:text-rose-400 transition-colors">Cancel</button>
+</div>
+</div>
+<!-- Order Item -->
+<div class="flex items-center justify-between p-4 bg-surface-container/30 rounded-lg border border-outline-variant/10 hover:border-outline-variant/30 transition-colors">
+<div class="flex items-center gap-4">
+<div class="w-10 h-10 rounded-full bg-surface-container-high flex items-center justify-center text-on-surface-variant">
+<span class="material-symbols-outlined text-sm">schedule</span>
+</div>
+<div>
+<div class="font-medium text-on-surface text-sm mb-1">Limit SELL (NO) - BTC to $70k</div>
+<div class="text-label-xs text-on-surface-variant data-font">50 qty @ ₹85.00</div>
+</div>
+</div>
+<div class="text-right">
+<div class="text-sm font-medium text-amber-400 mb-1">Pending</div>
+<button class="text-label-xs text-on-surface-variant hover:text-rose-400 transition-colors">Cancel</button>
+</div>
+</div>
+</div>
+</section>
+</div>
+<!-- Sidebar / Right Col on Desktop -->
+<div class="col-span-12 lg:col-span-4 mt-8 lg:mt-0">
+<!-- Wallet History -->
+<section class="glass-card rounded-xl p-6 h-full flex flex-col">
+<div class="flex justify-between items-center mb-6">
+<h2 class="text-headline-md font-headline-md text-on-surface">Wallet History</h2>
+<button class="text-label-xs font-label-xs text-on-surface-variant hover:text-primary transition-colors">
+<span class="material-symbols-outlined">filter_list</span>
+</button>
+</div>
+<div class="flex flex-col gap-4 overflow-y-auto pr-2" style="max-height: 600px;">
+<!-- Transaction Item: Deposit -->
+<div class="flex items-start gap-3 pb-4 border-b border-outline-variant/10">
+<div class="w-8 h-8 rounded-full bg-emerald-500/10 flex items-center justify-center text-emerald-400 flex-shrink-0 mt-1">
+<span class="material-symbols-outlined text-sm">arrow_downward</span>
+</div>
+<div class="flex-grow">
+<div class="flex justify-between items-start mb-1">
+<span class="font-medium text-sm text-on-surface">Deposit</span>
+<span class="data-font text-emerald-400 font-medium">+₹10,000.00</span>
+</div>
+<div class="flex justify-between items-center text-label-xs text-on-surface-variant">
+<span class="data-font opacity-70">Ref: TXN-98234A</span>
+<span>Today, 10:45 AM</span>
+</div>
+</div>
+</div>
+<!-- Transaction Item: Trade Settled (Win) -->
+<div class="flex items-start gap-3 pb-4 border-b border-outline-variant/10">
+<div class="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary flex-shrink-0 mt-1">
+<span class="material-symbols-outlined text-sm">done_all</span>
+</div>
+<div class="flex-grow">
+<div class="flex justify-between items-start mb-1">
+<span class="font-medium text-sm text-on-surface">Trade Settled</span>
+<span class="data-font text-primary font-medium">+₹3,200.00</span>
+</div>
+<div class="text-xs text-on-surface-variant mb-1 line-clamp-1">Market: IPL Final Winner</div>
+<div class="flex justify-between items-center text-label-xs text-on-surface-variant">
+<span class="data-font opacity-70">Ref: SET-4421B</span>
+<span>Yesterday, 11:30 PM</span>
+</div>
+</div>
+</div>
+<!-- Transaction Item: Withdrawal -->
+<div class="flex items-start gap-3 pb-4 border-b border-outline-variant/10">
+<div class="w-8 h-8 rounded-full bg-rose-500/10 flex items-center justify-center text-rose-400 flex-shrink-0 mt-1">
+<span class="material-symbols-outlined text-sm">arrow_upward</span>
+</div>
+<div class="flex-grow">
+<div class="flex justify-between items-start mb-1">
+<span class="font-medium text-sm text-on-surface">Withdrawal</span>
+<span class="data-font text-on-surface font-medium">-₹5,000.00</span>
+</div>
+<div class="flex justify-between items-center text-label-xs text-on-surface-variant">
+<span class="data-font opacity-70">Ref: WDL-1109C</span>
+<span>Oct 24, 09:15 AM</span>
+</div>
+</div>
+</div>
+<!-- Transaction Item: Trade Entry -->
+<div class="flex items-start gap-3 pb-4 border-b border-outline-variant/10">
+<div class="w-8 h-8 rounded-full bg-surface-container-high flex items-center justify-center text-on-surface-variant flex-shrink-0 mt-1">
+<span class="material-symbols-outlined text-sm">swap_horiz</span>
+</div>
+<div class="flex-grow">
+<div class="flex justify-between items-start mb-1">
+<span class="font-medium text-sm text-on-surface">Trade Entry (BUY YES)</span>
+<span class="data-font text-on-surface font-medium">-₹6,750.00</span>
+</div>
+<div class="text-xs text-on-surface-variant mb-1 line-clamp-1">Market: IND vs AUS</div>
+<div class="flex justify-between items-center text-label-xs text-on-surface-variant">
+<span class="data-font opacity-70">Ref: TRD-8822D</span>
+<span>Oct 23, 02:40 PM</span>
+</div>
+</div>
+</div>
+</div>
+<button class="w-full mt-4 py-2 border border-outline-variant/30 rounded-lg text-sm font-medium text-on-surface hover:bg-surface-container/50 transition-colors">
+                    Download Statement
+                </button>
+</section>
+</div>
+</main>
+</body></html>

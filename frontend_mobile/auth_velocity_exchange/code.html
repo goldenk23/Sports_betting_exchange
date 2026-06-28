@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Velocity Exchange - Authentication</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&amp;family=JetBrains+Mono:wght@500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "on-tertiary": "#002e6a",
+                        "primary-container": "#10b981",
+                        "on-surface-variant": "#bbcabf",
+                        "outline-variant": "#3c4a42",
+                        "on-primary-container": "#00422b",
+                        "secondary-fixed-dim": "#ffb2b7",
+                        "on-surface": "#e5e1e4",
+                        "surface-tint": "#4edea3",
+                        "tertiary": "#adc6ff",
+                        "outline": "#86948a",
+                        "surface-container-highest": "#353437",
+                        "on-error-container": "#ffdad6",
+                        "on-tertiary-fixed": "#001a42",
+                        "surface-container-lowest": "#0e0e10",
+                        "error": "#ffb4ab",
+                        "secondary-container": "#b50036",
+                        "inverse-surface": "#e5e1e4",
+                        "secondary-fixed": "#ffdadb",
+                        "surface": "#131315",
+                        "tertiary-container": "#71a1ff",
+                        "background": "#131315",
+                        "tertiary-fixed-dim": "#adc6ff",
+                        "surface-bright": "#39393b",
+                        "surface-container": "#201f22",
+                        "on-primary-fixed": "#002113",
+                        "error-container": "#93000a",
+                        "secondary": "#ffb2b7",
+                        "on-background": "#e5e1e4",
+                        "primary-fixed-dim": "#4edea3",
+                        "on-primary-fixed-variant": "#005236",
+                        "on-primary": "#003824",
+                        "tertiary-fixed": "#d8e2ff",
+                        "inverse-on-surface": "#313032",
+                        "on-tertiary-fixed-variant": "#004395",
+                        "on-error": "#690005",
+                        "surface-container-low": "#1c1b1d",
+                        "on-tertiary-container": "#00367a",
+                        "surface-variant": "#353437",
+                        "surface-container-high": "#2a2a2c",
+                        "on-secondary": "#67001b",
+                        "primary-fixed": "#6ffbbe",
+                        "on-secondary-fixed": "#40000d",
+                        "surface-dim": "#131315",
+                        "inverse-primary": "#006c49",
+                        "on-secondary-fixed-variant": "#92002a",
+                        "primary": "#4edea3",
+                        "on-secondary-container": "#ffc2c4"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.125rem",
+                        "lg": "0.25rem",
+                        "xl": "0.5rem",
+                        "full": "0.75rem"
+                    },
+                    "spacing": {
+                        "margin-mobile": "16px",
+                        "lg": "24px",
+                        "base": "4px",
+                        "sm": "8px",
+                        "xs": "4px",
+                        "md": "16px",
+                        "xl": "32px",
+                        "gutter": "12px"
+                    },
+                    "fontFamily": {
+                        "headline-lg": ["Inter"],
+                        "data-sm": ["JetBrains Mono"],
+                        "headline-md": ["Inter"],
+                        "body-lg": ["Inter"],
+                        "data-md": ["JetBrains Mono"],
+                        "body-md": ["Inter"],
+                        "label-caps": ["Inter"],
+                        "data-lg": ["JetBrains Mono"]
+                    },
+                    "fontSize": {
+                        "headline-lg": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+                        "data-sm": ["12px", { "lineHeight": "16px", "fontWeight": "500" }],
+                        "headline-md": ["20px", { "lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+                        "body-lg": ["16px", { "lineHeight": "24px", "fontWeight": "400" }],
+                        "data-md": ["14px", { "lineHeight": "20px", "fontWeight": "500" }],
+                        "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+                        "label-caps": ["11px", { "lineHeight": "16px", "letterSpacing": "0.05em", "fontWeight": "700" }],
+                        "data-lg": ["16px", { "lineHeight": "24px", "fontWeight": "600" }]
+                    }
+                },
+            },
+        }
+    </script>
+<style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+        
+        .bg-gradient-radial {
+            background-image: radial-gradient(circle at center, var(--tw-gradient-stops));
+        }
+
+        .auth-container {
+            background-color: rgba(28, 27, 29, 0.4);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .input-field {
+            background-color: #0e0e10;
+            border: 1px solid #353437;
+            transition: border-color 0.2s ease-in-out, box-shadow 0.2s ease-in-out;
+        }
+        
+        .input-field:focus {
+            border-color: #10b981;
+            box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.3);
+            outline: none;
+        }
+    </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-background text-on-background min-h-screen flex items-center justify-center relative overflow-hidden font-body-md selection:bg-primary-container selection:text-on-primary-container">
+<!-- Animated Background -->
+<div class="absolute inset-0 z-0 opacity-20 pointer-events-none">
+<div class="absolute w-[800px] h-[800px] rounded-full bg-primary/20 blur-[120px] top-[-20%] left-[-10%] animate-pulse mix-blend-screen"></div>
+<div class="absolute w-[600px] h-[600px] rounded-full bg-secondary/10 blur-[100px] bottom-[-10%] right-[-10%] animate-pulse mix-blend-screen" style="animation-delay: 2s;"></div>
+</div>
+<!-- Auth Card -->
+<div class="auth-container rounded-xl w-full max-w-md mx-margin-mobile p-lg relative z-10 shadow-2xl flex flex-col">
+<!-- Logo Header -->
+<div class="text-center mb-xl">
+<h1 class="font-headline-lg text-headline-lg font-black text-primary tracking-tighter uppercase mb-sm">Velocity</h1>
+<p class="font-body-sm text-on-surface-variant">Access the next generation of prediction markets.</p>
+</div>
+<!-- Mode Toggle -->
+<div class="flex p-base bg-surface-container-high rounded-lg mb-xl relative">
+<!-- Active Indicator (Sliding Background) -->
+<div class="absolute top-base bottom-base left-base w-[calc(50%-4px)] bg-surface-container-lowest rounded shadow transition-all duration-300 ease-in-out border border-white/5" id="toggle-indicator"></div>
+<button class="flex-1 py-sm font-label-caps text-label-caps text-primary z-10 relative transition-colors duration-200" id="btn-login" onclick="switchMode('login')">LOGIN</button>
+<button class="flex-1 py-sm font-label-caps text-label-caps text-on-surface-variant z-10 relative transition-colors duration-200" id="btn-register" onclick="switchMode('register')">REGISTER</button>
+</div>
+<!-- Login Form -->
+<form class="flex flex-col gap-md transition-opacity duration-300" id="form-login">
+<div>
+<label class="block font-label-caps text-label-caps text-on-surface-variant mb-xs" for="login-email">EMAIL ADDRESS</label>
+<div class="relative">
+<span class="material-symbols-outlined absolute left-sm top-1/2 transform -translate-y-1/2 text-outline text-[20px]" data-icon="mail">mail</span>
+<input class="input-field w-full rounded-lg py-sm pl-[40px] pr-sm text-body-md text-on-surface placeholder-outline-variant" id="login-email" placeholder="trader@velocity.exchange" required="" type="email"/>
+</div>
+</div>
+<div>
+<div class="flex justify-between items-center mb-xs">
+<label class="block font-label-caps text-label-caps text-on-surface-variant" for="login-password">PASSWORD</label>
+<a class="font-label-caps text-[10px] text-primary hover:underline" href="#">FORGOT?</a>
+</div>
+<div class="relative">
+<span class="material-symbols-outlined absolute left-sm top-1/2 transform -translate-y-1/2 text-outline text-[20px]" data-icon="lock">lock</span>
+<input class="input-field w-full rounded-lg py-sm pl-[40px] pr-sm text-body-md text-on-surface placeholder-outline-variant" id="login-password" placeholder="••••••••" required="" type="password"/>
+</div>
+</div>
+<button class="w-full bg-[#10b981] hover:bg-[#059669] text-white font-headline-md text-body-md py-sm rounded-lg transition-colors mt-sm shadow-[0_0_15px_rgba(16,185,129,0.2)]" type="submit">
+                Secure Login
+            </button>
+</form>
+<!-- Register Form (Hidden by default) -->
+<form class="hidden flex-col gap-md transition-opacity duration-300 opacity-0 absolute top-0 left-0 w-full h-full pointer-events-none p-lg pt-[148px]" id="form-register">
+<div>
+<label class="block font-label-caps text-label-caps text-on-surface-variant mb-xs" for="reg-username">USERNAME</label>
+<div class="relative">
+<span class="material-symbols-outlined absolute left-sm top-1/2 transform -translate-y-1/2 text-outline text-[20px]" data-icon="person">person</span>
+<input class="input-field w-full rounded-lg py-sm pl-[40px] pr-sm text-body-md text-on-surface placeholder-outline-variant" id="reg-username" placeholder="Trader_8492" required="" type="text"/>
+</div>
+</div>
+<div>
+<label class="block font-label-caps text-label-caps text-on-surface-variant mb-xs" for="reg-email">EMAIL ADDRESS</label>
+<div class="relative">
+<span class="material-symbols-outlined absolute left-sm top-1/2 transform -translate-y-1/2 text-outline text-[20px]" data-icon="mail">mail</span>
+<input class="input-field w-full rounded-lg py-sm pl-[40px] pr-sm text-body-md text-on-surface placeholder-outline-variant" id="reg-email" placeholder="trader@velocity.exchange" required="" type="email"/>
+</div>
+</div>
+<div>
+<label class="block font-label-caps text-label-caps text-on-surface-variant mb-xs" for="reg-password">PASSWORD</label>
+<div class="relative">
+<span class="material-symbols-outlined absolute left-sm top-1/2 transform -translate-y-1/2 text-outline text-[20px]" data-icon="lock">lock</span>
+<input class="input-field w-full rounded-lg py-sm pl-[40px] pr-sm text-body-md text-on-surface placeholder-outline-variant" id="reg-password" placeholder="••••••••" required="" type="password"/>
+</div>
+<!-- Password Requirements -->
+<div class="mt-sm grid grid-cols-2 gap-xs">
+<div class="flex items-center gap-xs text-[10px] text-outline">
+<span class="material-symbols-outlined text-[12px]" data-icon="radio_button_unchecked">radio_button_unchecked</span> 8-20 characters
+                    </div>
+<div class="flex items-center gap-xs text-[10px] text-outline">
+<span class="material-symbols-outlined text-[12px]" data-icon="radio_button_unchecked">radio_button_unchecked</span> 1 Uppercase
+                    </div>
+<div class="flex items-center gap-xs text-[10px] text-outline">
+<span class="material-symbols-outlined text-[12px]" data-icon="radio_button_unchecked">radio_button_unchecked</span> 1 Number
+                    </div>
+<div class="flex items-center gap-xs text-[10px] text-outline">
+<span class="material-symbols-outlined text-[12px]" data-icon="radio_button_unchecked">radio_button_unchecked</span> 1 Special Char
+                    </div>
+</div>
+</div>
+<button class="w-full bg-[#10b981] hover:bg-[#059669] text-white font-headline-md text-body-md py-sm rounded-lg transition-colors mt-sm shadow-[0_0_15px_rgba(16,185,129,0.2)]" type="submit">
+                Create Account
+            </button>
+<p class="text-center font-body-md text-[10px] text-on-surface-variant mt-xs">
+                By registering, you agree to our <a class="text-primary hover:underline" href="#">Terms of Service</a>.
+            </p>
+</form>
+</div>
+<!-- Minimal Footer -->
+<div class="absolute bottom-margin-mobile text-center w-full font-data-sm text-outline flex justify-center items-center gap-sm">
+<span class="flex items-center gap-xs"><span class="material-symbols-outlined text-[14px]" data-icon="verified_user">verified_user</span> End-to-End Encrypted</span>
+<span>|</span>
+<span class="font-data-md">₹ Supported</span>
+</div>
+<script>
+        function switchMode(mode) {
+            const loginForm = document.getElementById('form-login');
+            const registerForm = document.getElementById('form-register');
+            const btnLogin = document.getElementById('btn-login');
+            const btnRegister = document.getElementById('btn-register');
+            const indicator = document.getElementById('toggle-indicator');
+
+            if (mode === 'login') {
+                // UI Toggle
+                indicator.style.transform = 'translateX(0)';
+                btnLogin.classList.replace('text-on-surface-variant', 'text-primary');
+                btnRegister.classList.replace('text-primary', 'text-on-surface-variant');
+
+                // Form Swap
+                registerForm.classList.replace('opacity-100', 'opacity-0');
+                setTimeout(() => {
+                    registerForm.classList.add('hidden', 'pointer-events-none');
+                    registerForm.classList.remove('flex', 'relative');
+                    registerForm.style.position = 'absolute';
+                    
+                    loginForm.classList.remove('hidden', 'absolute', 'pointer-events-none');
+                    loginForm.classList.add('flex', 'relative');
+                    // small delay to allow display flex to apply before opacity transition
+                    requestAnimationFrame(() => {
+                        loginForm.classList.replace('opacity-0', 'opacity-100');
+                    });
+                }, 300);
+
+            } else {
+                // UI Toggle
+                indicator.style.transform = 'translateX(100%)';
+                btnRegister.classList.replace('text-on-surface-variant', 'text-primary');
+                btnLogin.classList.replace('text-primary', 'text-on-surface-variant');
+
+                // Form Swap
+                loginForm.classList.replace('opacity-100', 'opacity-0');
+                setTimeout(() => {
+                    loginForm.classList.add('hidden', 'pointer-events-none');
+                    loginForm.classList.remove('flex', 'relative');
+                    loginForm.style.position = 'absolute';
+                    
+                    registerForm.classList.remove('hidden', 'absolute', 'pointer-events-none');
+                    registerForm.classList.add('flex', 'relative');
+                    registerForm.style.position = 'relative';
+                    registerForm.style.paddingTop = '0';
+                    registerForm.style.top = 'auto';
+                    registerForm.style.left = 'auto';
+                    
+                    requestAnimationFrame(() => {
+                        registerForm.classList.replace('opacity-0', 'opacity-100');
+                    });
+                }, 300);
+            }
+        }
+    </script>
+</body></html>

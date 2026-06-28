@@ -56,11 +56,11 @@ export class MarketService {
         if (!market) {
             throw new NotFoundException(`Market with id ${id} not found`);
         }
-        if (market.status === 'RESOLVED') {
+        if (market.status === 'resolved') {
             throw new BadRequestException(`Market with id ${id} is already resolved`);
         }
 
-        market.status = 'RESOLVED';
+        market.status = 'resolved';
         const resolutionBool = resolveMarketDto.winningOutcome === 'YES';
         market.isResolved = resolutionBool;
         market.resolutionDate = new Date();

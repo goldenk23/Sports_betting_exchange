@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Velocity Exchange - Portfolio</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;900&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+    </style>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "on-tertiary": "#002e6a",
+                        "primary-container": "#10b981",
+                        "on-surface-variant": "#bbcabf",
+                        "outline-variant": "#3c4a42",
+                        "on-primary-container": "#00422b",
+                        "secondary-fixed-dim": "#ffb2b7",
+                        "on-surface": "#e5e1e4",
+                        "surface-tint": "#4edea3",
+                        "tertiary": "#adc6ff",
+                        "outline": "#86948a",
+                        "surface-container-highest": "#353437",
+                        "on-error-container": "#ffdad6",
+                        "on-tertiary-fixed": "#001a42",
+                        "surface-container-lowest": "#0e0e10",
+                        "error": "#ffb4ab",
+                        "secondary-container": "#b50036",
+                        "inverse-surface": "#e5e1e4",
+                        "secondary-fixed": "#ffdadb",
+                        "surface": "#131315",
+                        "tertiary-container": "#71a1ff",
+                        "background": "#131315",
+                        "tertiary-fixed-dim": "#adc6ff",
+                        "surface-bright": "#39393b",
+                        "surface-container": "#201f22",
+                        "on-primary-fixed": "#002113",
+                        "error-container": "#93000a",
+                        "secondary": "#ffb2b7",
+                        "on-background": "#e5e1e4",
+                        "primary-fixed-dim": "#4edea3",
+                        "on-primary-fixed-variant": "#005236",
+                        "on-primary": "#003824",
+                        "tertiary-fixed": "#d8e2ff",
+                        "inverse-on-surface": "#313032",
+                        "on-tertiary-fixed-variant": "#004395",
+                        "on-error": "#690005",
+                        "surface-container-low": "#1c1b1d",
+                        "on-tertiary-container": "#00367a",
+                        "surface-variant": "#353437",
+                        "surface-container-high": "#2a2a2c",
+                        "on-secondary": "#67001b",
+                        "primary-fixed": "#6ffbbe",
+                        "on-secondary-fixed": "#40000d",
+                        "surface-dim": "#131315",
+                        "inverse-primary": "#006c49",
+                        "on-secondary-fixed-variant": "#92002a",
+                        "primary": "#4edea3",
+                        "on-secondary-container": "#ffc2c4"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.125rem",
+                        "lg": "0.25rem",
+                        "xl": "0.5rem",
+                        "full": "0.75rem"
+                    },
+                    "spacing": {
+                        "margin-mobile": "16px",
+                        "lg": "24px",
+                        "base": "4px",
+                        "sm": "8px",
+                        "xs": "4px",
+                        "md": "16px",
+                        "xl": "32px",
+                        "gutter": "12px"
+                    },
+                    "fontFamily": {
+                        "headline-lg": ["Inter"],
+                        "data-sm": ["JetBrains Mono"],
+                        "headline-md": ["Inter"],
+                        "body-lg": ["Inter"],
+                        "data-md": ["JetBrains Mono"],
+                        "body-md": ["Inter"],
+                        "label-caps": ["Inter"],
+                        "data-lg": ["JetBrains Mono"]
+                    },
+                    "fontSize": {
+                        "headline-lg": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+                        "data-sm": ["12px", { "lineHeight": "16px", "fontWeight": "500" }],
+                        "headline-md": ["20px", { "lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+                        "body-lg": ["16px", { "lineHeight": "24px", "fontWeight": "400" }],
+                        "data-md": ["14px", { "lineHeight": "20px", "fontWeight": "500" }],
+                        "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+                        "label-caps": ["11px", { "lineHeight": "16px", "letterSpacing": "0.05em", "fontWeight": "700" }],
+                        "data-lg": ["16px", { "lineHeight": "24px", "fontWeight": "600" }]
+                    }
+                }
+            }
+        }
+    </script>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-background text-on-background min-h-screen pb-[80px] md:pb-0 md:pl-80 flex flex-col font-body-md antialiased selection:bg-primary/30">
+<!-- Drawer Overlay -->
+<div class="fixed inset-0 bg-black/50 z-[55] hidden md:hidden transition-opacity" id="drawerOverlay" onclick="toggleDrawer()"></div>
+<!-- NavigationDrawer -->
+<aside class="bg-surface-container-low dark:bg-surface-container-low h-full w-80 border-r border-white/5 shadow-xl transition-all duration-300 fixed left-0 top-0 z-[60] -translate-x-full md:translate-x-0 flex flex-col" id="navDrawer">
+<div class="p-6 border-b border-white/5">
+<div class="flex items-center gap-4">
+<img alt="User Profile" class="w-12 h-12 rounded-full border border-white/10" data-alt="A futuristic avatar placeholder image for a professional trader profile. It features a sleek, minimal geometric design in deep charcoal grey and muted emerald green, embodying a high-stakes financial technology aesthetic. The background is subtle and dark." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCEzi3eXvdcDraXG11BrkNA4uUVQB7mzuEdDIzcflq7KxkZ3VFcT6F8sBbCc-JD04yi6KqI72gZYg6j-Qu4Vy62LW3z7cO8tJWcx_6bMVf3u95jWnWgjsbx3pOQwKQJymuSLAsQ6d9qnwD_hkyoRH1WROi13Z73yXfW6G8i4i0792fdenVqYNvDOXwxF-ds9g7n8I7MWdLl-6ZhdffNYFa4D9GAbLR9r8J2SuegCcDraj5hpf0HHI7axNlgQMH-sPg1cM6Fcx-T6uSy"/>
+<div>
+<h2 class="font-headline-md text-headline-md text-on-surface">Trader #8492</h2>
+<p class="font-body-md text-body-md text-primary">Verified Pro</p>
+<p class="font-data-sm text-data-sm text-on-surface-variant mt-1">Member since 2023</p>
+</div>
+</div>
+</div>
+<nav class="flex-1 py-4 overflow-y-auto">
+<ul class="space-y-1 px-3">
+<li>
+<a class="flex items-center gap-3 px-4 py-3 rounded-lg text-on-surface-variant hover:bg-white/10 transition-all duration-300" href="#">
+<span class="material-symbols-outlined">settings</span>
+<span class="font-body-md text-body-md">Profile Settings</span>
+</a>
+</li>
+<li>
+<a class="flex items-center gap-3 px-4 py-3 rounded-lg text-on-surface-variant hover:bg-white/10 transition-all duration-300" href="#">
+<span class="material-symbols-outlined">verified_user</span>
+<span class="font-body-md text-body-md">Verification</span>
+</a>
+</li>
+<li>
+<a class="flex items-center gap-3 px-4 py-3 rounded-lg text-on-surface-variant hover:bg-white/10 transition-all duration-300" href="#">
+<span class="material-symbols-outlined">history</span>
+<span class="font-body-md text-body-md">Order History</span>
+</a>
+</li>
+<li>
+<a class="flex items-center gap-3 px-4 py-3 rounded-lg text-on-surface-variant hover:bg-white/10 transition-all duration-300" href="#">
+<span class="material-symbols-outlined">shield</span>
+<span class="font-body-md text-body-md">Responsible Gambling</span>
+</a>
+</li>
+<li>
+<a class="flex items-center gap-3 px-4 py-3 rounded-lg text-on-surface-variant hover:bg-white/10 transition-all duration-300" href="#">
+<span class="material-symbols-outlined">help_outline</span>
+<span class="font-body-md text-body-md">Help &amp; Support</span>
+</a>
+</li>
+</ul>
+</nav>
+<!-- Mobile close button -->
+<button class="md:hidden absolute top-4 right-4 text-on-surface-variant p-2" onclick="toggleDrawer()">
+<span class="material-symbols-outlined">close</span>
+</button>
+</aside>
+<!-- Main Content Area -->
+<div class="flex-1 flex flex-col w-full">
+<!-- TopAppBar -->
+<header class="bg-surface/40 dark:bg-surface/40 backdrop-blur-md border-b border-white/10 flex justify-between items-center px-margin-mobile h-16 w-full sticky top-0 z-50">
+<div class="flex items-center gap-4">
+<button class="md:hidden text-on-surface p-1 rounded hover:bg-white/5 transition-colors" onclick="toggleDrawer()">
+<span class="material-symbols-outlined">menu</span>
+</button>
+<div class="w-8 h-8 rounded-full overflow-hidden border border-white/20 hidden md:block">
+<img class="w-full h-full object-cover" data-alt="A small generic avatar graphic representing a user profile icon in a dark themed fintech app. It uses subtle geometric shapes in gray and green." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBAuClXLYf6itOQMsRmTZVgBQAD767z03ZSZEt1pxkGd7VqNb1cJdKS4QhLCeZZRMYr7HnzXMXGmsBajGmp4JEmhqe-kCM5or-Ft7WHP6qLrzyBbe3QRAPpKscroiL-ZPG-GRLA_p77L3x2Ddpi2BitE6ZYuyZB7UBjDq-JwIY7uqA1Y034-s4umutKMuDJmKShIrIJzTGxdTlM4W_z1v2BIPCpEohv0tcmphqmLPTfZ2qdA6kCHWwELSBMwLfLMD_7nDH5X_N4bUIf"/>
+</div>
+<h1 class="text-headline-lg font-headline-lg font-black text-primary dark:text-primary tracking-tighter">TRADEX</h1>
+</div>
+<div class="hidden md:flex items-center gap-6 absolute left-1/2 -translate-x-1/2">
+<a class="text-on-surface-variant hover:bg-white/5 transition-colors px-3 py-2 rounded-md font-body-md" href="#">Markets</a>
+<a class="text-primary font-bold hover:bg-white/5 transition-colors px-3 py-2 rounded-md font-body-md" href="#">Portfolio</a>
+<a class="text-on-surface-variant hover:bg-white/5 transition-colors px-3 py-2 rounded-md font-body-md" href="#">Orders</a>
+<a class="text-on-surface-variant hover:bg-white/5 transition-colors px-3 py-2 rounded-md font-body-md" href="#">Wallet</a>
+</div>
+<div class="font-headline-md text-headline-md font-data-md text-data-md text-on-surface">
+<span class="text-zinc-400">₹</span>12,450.00
+            </div>
+</header>
+<!-- Canvas -->
+<main class="flex-1 p-margin-mobile md:p-lg space-y-6 max-w-7xl mx-auto w-full">
+<!-- Portfolio Summary Header -->
+<div class="bg-zinc-900 border border-white/10 rounded-xl p-6 bg-gradient-to-br from-zinc-900 to-zinc-950 relative overflow-hidden">
+<div class="absolute top-0 right-0 p-4 opacity-10">
+<span class="material-symbols-outlined text-9xl">account_balance_wallet</span>
+</div>
+<div class="relative z-10 flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
+<div>
+<p class="font-body-md text-on-surface-variant mb-1">Total Portfolio Value</p>
+<h2 class="font-headline-lg text-4xl text-on-surface flex items-baseline gap-1">
+<span class="text-zinc-400 font-data-sm text-2xl">₹</span>
+<span class="font-data-lg text-4xl tracking-tight">45,280.50</span>
+</h2>
+</div>
+<div class="flex items-center gap-3">
+<div class="bg-emerald-500/10 border border-emerald-500/20 px-3 py-1.5 rounded-lg flex items-center gap-2">
+<span class="material-symbols-outlined text-emerald-500 text-sm">trending_up</span>
+<span class="font-data-md text-emerald-500">+₹3,240 (7.7%)</span>
+</div>
+<span class="font-body-md text-on-surface-variant text-sm">All Time</span>
+</div>
+</div>
+</div>
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+<!-- Open Positions Column -->
+<div class="lg:col-span-2 space-y-4">
+<h3 class="font-headline-md text-on-surface flex items-center gap-2">
+<span class="material-symbols-outlined text-primary">pie_chart</span>
+                        Open Positions
+                    </h3>
+<div class="space-y-3">
+<!-- Position Card 1 -->
+<div class="bg-zinc-900 border border-white/10 rounded-lg p-4 hover:border-white/20 transition-colors">
+<div class="flex justify-between items-start mb-4">
+<div>
+<div class="flex items-center gap-2 mb-1">
+<span class="bg-zinc-800 text-on-surface px-2 py-0.5 rounded text-xs font-label-caps">Cricket</span>
+<span class="bg-emerald-500 text-white px-2 py-0.5 rounded text-xs font-bold uppercase">YES</span>
+</div>
+<h4 class="font-body-lg text-on-surface leading-tight">India to win World Cup 2024?</h4>
+</div>
+<div class="text-right">
+<p class="font-data-md text-on-surface">₹45.00</p>
+<p class="font-data-sm text-on-surface-variant">LTP</p>
+</div>
+</div>
+<div class="grid grid-cols-3 gap-4 border-t border-white/5 pt-3">
+<div>
+<p class="font-data-sm text-on-surface-variant mb-0.5">Qty</p>
+<p class="font-data-md text-on-surface">100</p>
+</div>
+<div>
+<p class="font-data-sm text-on-surface-variant mb-0.5">Avg Price</p>
+<p class="font-data-md text-on-surface"><span class="text-zinc-500">₹</span>40.00</p>
+</div>
+<div class="text-right">
+<p class="font-data-sm text-on-surface-variant mb-0.5">P&amp;L</p>
+<p class="font-data-md text-emerald-500">+₹500.00</p>
+</div>
+</div>
+</div>
+<!-- Position Card 2 -->
+<div class="bg-zinc-900 border border-white/10 rounded-lg p-4 hover:border-white/20 transition-colors">
+<div class="flex justify-between items-start mb-4">
+<div>
+<div class="flex items-center gap-2 mb-1">
+<span class="bg-zinc-800 text-on-surface px-2 py-0.5 rounded text-xs font-label-caps">Politics</span>
+<span class="bg-rose-500 text-white px-2 py-0.5 rounded text-xs font-bold uppercase">NO</span>
+</div>
+<h4 class="font-body-lg text-on-surface leading-tight">Will Fed cut rates in June?</h4>
+</div>
+<div class="text-right">
+<p class="font-data-md text-on-surface">₹62.50</p>
+<p class="font-data-sm text-on-surface-variant">LTP</p>
+</div>
+</div>
+<div class="grid grid-cols-3 gap-4 border-t border-white/5 pt-3">
+<div>
+<p class="font-data-sm text-on-surface-variant mb-0.5">Qty</p>
+<p class="font-data-md text-on-surface">50</p>
+</div>
+<div>
+<p class="font-data-sm text-on-surface-variant mb-0.5">Avg Price</p>
+<p class="font-data-md text-on-surface"><span class="text-zinc-500">₹</span>65.00</p>
+</div>
+<div class="text-right">
+<p class="font-data-sm text-on-surface-variant mb-0.5">P&amp;L</p>
+<p class="font-data-md text-rose-500">-₹125.00</p>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- Right Column: Orders & Wallet -->
+<div class="space-y-6">
+<!-- Open Orders -->
+<div class="bg-zinc-900 border border-white/10 rounded-xl overflow-hidden flex flex-col">
+<div class="p-4 border-b border-white/5 flex justify-between items-center bg-zinc-900/50">
+<h3 class="font-headline-md text-on-surface text-base flex items-center gap-2">
+<span class="material-symbols-outlined text-on-surface-variant text-sm">pending_actions</span>
+                                Open Orders
+                            </h3>
+<span class="bg-zinc-800 text-on-surface text-xs px-2 py-0.5 rounded-full">2</span>
+</div>
+<div class="divide-y divide-white/5 p-2">
+<!-- Order 1 -->
+<div class="p-2 hover:bg-white/5 rounded-lg transition-colors flex justify-between items-center group">
+<div>
+<div class="flex items-center gap-2 mb-1">
+<span class="text-emerald-500 font-bold text-xs">BUY</span>
+<span class="text-on-surface font-body-md text-xs truncate max-w-[120px]">BTC &gt; 70k</span>
+</div>
+<p class="font-data-sm text-on-surface-variant text-xs">10 qty @ ₹55</p>
+</div>
+<button class="text-rose-500 hover:text-rose-400 p-1.5 rounded-md hover:bg-rose-500/10 transition-colors opacity-50 group-hover:opacity-100">
+<span class="material-symbols-outlined text-sm">close</span>
+</button>
+</div>
+<!-- Order 2 -->
+<div class="p-2 hover:bg-white/5 rounded-lg transition-colors flex justify-between items-center group">
+<div>
+<div class="flex items-center gap-2 mb-1">
+<span class="text-rose-500 font-bold text-xs">SELL</span>
+<span class="text-on-surface font-body-md text-xs truncate max-w-[120px]">ETH &lt; 4k</span>
+</div>
+<p class="font-data-sm text-on-surface-variant text-xs">25 qty @ ₹80</p>
+</div>
+<button class="text-rose-500 hover:text-rose-400 p-1.5 rounded-md hover:bg-rose-500/10 transition-colors opacity-50 group-hover:opacity-100">
+<span class="material-symbols-outlined text-sm">close</span>
+</button>
+</div>
+</div>
+</div>
+<!-- Wallet History Mini -->
+<div class="bg-zinc-900 border border-white/10 rounded-xl overflow-hidden flex flex-col">
+<div class="p-4 border-b border-white/5 flex justify-between items-center bg-zinc-900/50">
+<h3 class="font-headline-md text-on-surface text-base flex items-center gap-2">
+<span class="material-symbols-outlined text-on-surface-variant text-sm">history</span>
+                                Recent Transactions
+                            </h3>
+<a class="text-primary text-xs hover:underline" href="#">View All</a>
+</div>
+<div class="p-0">
+<table class="w-full text-left font-data-sm">
+<tbody>
+<tr class="border-b border-white/5 hover:bg-white/5 transition-colors">
+<td class="p-3">
+<div class="flex items-center gap-2">
+<div class="w-6 h-6 rounded bg-emerald-500/10 flex items-center justify-center text-emerald-500">
+<span class="material-symbols-outlined text-[14px]">arrow_downward</span>
+</div>
+<div>
+<p class="text-on-surface text-xs font-body-md">Deposit</p>
+<p class="text-on-surface-variant text-[10px]">Today, 10:42 AM</p>
+</div>
+</div>
+</td>
+<td class="p-3 text-right text-emerald-500 font-data-md">+₹5,000</td>
+</tr>
+<tr class="border-b border-white/5 hover:bg-white/5 transition-colors">
+<td class="p-3">
+<div class="flex items-center gap-2">
+<div class="w-6 h-6 rounded bg-zinc-800 flex items-center justify-center text-on-surface-variant">
+<span class="material-symbols-outlined text-[14px]">swap_horiz</span>
+</div>
+<div>
+<p class="text-on-surface text-xs font-body-md">Trade: Buy YES</p>
+<p class="text-on-surface-variant text-[10px]">Yesterday, 14:20 PM</p>
+</div>
+</div>
+</td>
+<td class="p-3 text-right text-on-surface font-data-md">-₹4,500</td>
+</tr>
+<tr class="hover:bg-white/5 transition-colors">
+<td class="p-3">
+<div class="flex items-center gap-2">
+<div class="w-6 h-6 rounded bg-primary/10 flex items-center justify-center text-primary">
+<span class="material-symbols-outlined text-[14px]">done_all</span>
+</div>
+<div>
+<p class="text-on-surface text-xs font-body-md">Settlement Won</p>
+<p class="text-on-surface-variant text-[10px]">Oct 24, 09:00 AM</p>
+</div>
+</div>
+</td>
+<td class="p-3 text-right text-emerald-500 font-data-md">+₹10,000</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+</div>
+</main>
+<!-- BottomNavBar (Mobile Only) -->
+<nav class="md:hidden bg-surface-container/60 dark:bg-surface-container/60 backdrop-blur-lg border-t border-white/10 shadow-2xl fixed bottom-0 w-full z-50 flex justify-around items-center px-4 py-2 pb-safe rounded-t-xl">
+<a class="flex flex-col items-center justify-center text-on-surface-variant hover:text-primary transition-all" href="#">
+<span class="material-symbols-outlined mb-1">leaderboard</span>
+<span class="font-label-caps text-label-caps">Markets</span>
+</a>
+<a class="flex flex-col items-center justify-center text-primary bg-primary/10 rounded-xl px-3 py-1 opacity-80 scale-90 transition-all" href="#">
+<span class="material-symbols-outlined mb-1">account_balance_wallet</span>
+<span class="font-label-caps text-label-caps">Portfolio</span>
+</a>
+<a class="flex flex-col items-center justify-center text-on-surface-variant hover:text-primary transition-all" href="#">
+<span class="material-symbols-outlined mb-1">receipt_long</span>
+<span class="font-label-caps text-label-caps">Orders</span>
+</a>
+<a class="flex flex-col items-center justify-center text-on-surface-variant hover:text-primary transition-all" href="#">
+<span class="material-symbols-outlined mb-1">account_circle</span>
+<span class="font-label-caps text-label-caps">Wallet</span>
+</a>
+</nav>
+</div>
+<script>
+        function toggleDrawer() {
+            const drawer = document.getElementById('navDrawer');
+            const overlay = document.getElementById('drawerOverlay');
+            
+            if (drawer.classList.contains('-translate-x-full')) {
+                drawer.classList.remove('-translate-x-full');
+                overlay.classList.remove('hidden');
+                // Small delay to allow display block to apply before animating opacity
+                setTimeout(() => overlay.classList.add('opacity-100'), 10);
+            } else {
+                drawer.classList.add('-translate-x-full');
+                overlay.classList.remove('opacity-100');
+                setTimeout(() => overlay.classList.add('hidden'), 300);
+            }
+        }
+    </script>
+</body></html>

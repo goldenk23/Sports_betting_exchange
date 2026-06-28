@@ -124,7 +124,7 @@ export class SettlementService {
 
         // Get market
         const market = await this.marketService.findOne(marketId);
-        if (market.status !== 'RESOLVED') {
+        if (market.status !== 'resolved') {
             throw new BadRequestException('Market must be resolved before settlement');
         }
 

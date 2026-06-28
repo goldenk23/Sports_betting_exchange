@@ -34,6 +34,13 @@ export class OrderController {
         return await this.orderService.findUserOrders(req.user.id, marketId);
     }
 
+    // Public REST snapshot of a market's full order book ({ YES, NO }).
+    // Used as a fallback when the WebSocket feed isn't connected yet.
+    @Get('orderbook/:marketId')
+    async getOrderBook(@Param('marketId') marketId: string) {
+        return this.orderService.getOrderBook(marketId);
+    }
+
     @Get(':id')
     @UseGuards(JwtAuthGuard)
     @ApiBearerAuth('JWT-auth')

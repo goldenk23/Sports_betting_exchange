@@ -41,7 +41,7 @@ CREATE TABLE transactions (
     amount DECIMAL(15,2) NOT NULL,
     balance_before DECIMAL(15,2) NOT NULL,
     balance_after DECIMAL(15,2) NOT NULL,
-    reference_id UUID,
+    reference_id VARCHAR(255),
     metadata JSONB,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );

@@ -81,7 +81,7 @@ describe('SettlementService.settleMarket', () => {
     });
     const ctx = makeService(manager);
     ctx.settlementRepository.findOne.mockResolvedValue(null);
-    ctx.marketService.findOne.mockResolvedValue({ id: 'm1', status: 'RESOLVED' });
+    ctx.marketService.findOne.mockResolvedValue({ id: 'm1', status: 'resolved' });
     ctx.positionService.settlePosition.mockResolvedValue(1000);
 
     const settlement = await ctx.service.settleMarket('m1', true);
@@ -104,7 +104,7 @@ describe('SettlementService.settleMarket', () => {
     });
     const ctx = makeService(manager);
     ctx.settlementRepository.findOne.mockResolvedValue(null);
-    ctx.marketService.findOne.mockResolvedValue({ id: 'm1', status: 'RESOLVED' });
+    ctx.marketService.findOne.mockResolvedValue({ id: 'm1', status: 'resolved' });
     ctx.positionService.settlePosition.mockResolvedValue(0);
 
     const settlement = await ctx.service.settleMarket('m1', true);
@@ -118,7 +118,7 @@ describe('SettlementService.settleMarket', () => {
     const manager = makeManager({ pendingOrders: [pending] });
     const ctx = makeService(manager);
     ctx.settlementRepository.findOne.mockResolvedValue(null);
-    ctx.marketService.findOne.mockResolvedValue({ id: 'm1', status: 'RESOLVED' });
+    ctx.marketService.findOne.mockResolvedValue({ id: 'm1', status: 'resolved' });
 
     await ctx.service.settleMarket('m1', true);
 

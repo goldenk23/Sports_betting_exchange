@@ -12,7 +12,10 @@ export const getDatabaseConfig = (
   database: configService.get('DATABASE_NAME'),
   entities: [__dirname + '/../**/*.entity{.ts,.js}'],
   synchronize: false, // Use migrations in production
-  logging: configService.get('NODE_ENV') === 'development',
+  // ponytail: query logging is OFF unless DATABASE_LOGGING=true. Synchronous
+  // per-query console writes are a major throughput killer under load, so the
+  // safe default is off; flip the env var on only when debugging queries.
+  logging: configService.get('DATABASE_LOGGING') === 'true',
   // Connection pooling configuration
   extra: {
     max: configService.get('DATABASE_POOL_SIZE') || 20,

@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Market Detail &amp; Management - TRADEX</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&amp;family=JetBrains+Mono:wght@500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 1;
+        }
+        
+        body {
+            background-color: theme('colors.background');
+            color: theme('colors.on-background');
+        }
+
+        /* Glassmorphism utilities */
+        .glass-panel {
+            background-color: rgba(28, 27, 29, 0.4); /* surface-container-low slightly transparent */
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .glass-card {
+            background: linear-gradient(180deg, rgba(32, 31, 34, 0.8) 0%, rgba(19, 19, 21, 0.9) 100%);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+        }
+
+        /* Input overrides for dark theme */
+        input[type="text"], input[type="number"], textarea, select {
+            background-color: theme('colors.surface-container-lowest');
+            border: 1px solid theme('colors.outline-variant');
+            color: theme('colors.on-surface');
+            transition: all 0.2s ease;
+        }
+
+        input:focus, textarea:focus, select:focus {
+            border-color: theme('colors.primary');
+            box-shadow: 0 0 0 1px theme('colors.primary');
+            outline: none;
+        }
+        
+        /* Custom scrollbar for order book/history */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: theme('colors.surface-variant');
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: theme('colors.outline');
+        }
+    </style>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "on-tertiary": "#002e6a",
+                        "primary-container": "#10b981",
+                        "on-surface-variant": "#bbcabf",
+                        "outline-variant": "#3c4a42",
+                        "on-primary-container": "#00422b",
+                        "secondary-fixed-dim": "#ffb2b7",
+                        "on-surface": "#e5e1e4",
+                        "surface-tint": "#4edea3",
+                        "tertiary": "#adc6ff",
+                        "outline": "#86948a",
+                        "surface-container-highest": "#353437",
+                        "on-error-container": "#ffdad6",
+                        "on-tertiary-fixed": "#001a42",
+                        "surface-container-lowest": "#0e0e10",
+                        "error": "#ffb4ab",
+                        "secondary-container": "#b50036",
+                        "inverse-surface": "#e5e1e4",
+                        "secondary-fixed": "#ffdadb",
+                        "surface": "#131315",
+                        "tertiary-container": "#71a1ff",
+                        "background": "#131315",
+                        "tertiary-fixed-dim": "#adc6ff",
+                        "surface-bright": "#39393b",
+                        "surface-container": "#201f22",
+                        "on-primary-fixed": "#002113",
+                        "error-container": "#93000a",
+                        "secondary": "#ffb2b7",
+                        "on-background": "#e5e1e4",
+                        "primary-fixed-dim": "#4edea3",
+                        "on-primary-fixed-variant": "#005236",
+                        "on-primary": "#003824",
+                        "tertiary-fixed": "#d8e2ff",
+                        "inverse-on-surface": "#313032",
+                        "on-tertiary-fixed-variant": "#004395",
+                        "on-error": "#690005",
+                        "surface-container-low": "#1c1b1d",
+                        "on-tertiary-container": "#00367a",
+                        "surface-variant": "#353437",
+                        "surface-container-high": "#2a2a2c",
+                        "on-secondary": "#67001b",
+                        "primary-fixed": "#6ffbbe",
+                        "on-secondary-fixed": "#40000d",
+                        "surface-dim": "#131315",
+                        "inverse-primary": "#006c49",
+                        "on-secondary-fixed-variant": "#92002a",
+                        "primary": "#4edea3",
+                        "on-secondary-container": "#ffc2c4",
+                        
+                        /* Trade Specific Colors */
+                        "trade-buy": "#10b981", /* Emerald 500 */
+                        "trade-sell": "#f43f5e", /* Rose 500 */
+                    },
+                    borderRadius: {
+                        "DEFAULT": "0.125rem",
+                        "lg": "0.25rem",
+                        "xl": "0.5rem",
+                        "full": "0.75rem"
+                    },
+                    spacing: {
+                        "margin-mobile": "16px",
+                        "lg": "24px",
+                        "base": "4px",
+                        "sm": "8px",
+                        "xs": "4px",
+                        "md": "16px",
+                        "xl": "32px",
+                        "gutter": "12px"
+                    },
+                    fontFamily: {
+                        "headline-lg": ["Inter", "sans-serif"],
+                        "data-sm": ["JetBrains Mono", "monospace"],
+                        "headline-md": ["Inter", "sans-serif"],
+                        "body-lg": ["Inter", "sans-serif"],
+                        "data-md": ["JetBrains Mono", "monospace"],
+                        "body-md": ["Inter", "sans-serif"],
+                        "label-caps": ["Inter", "sans-serif"],
+                        "data-lg": ["JetBrains Mono", "monospace"]
+                    },
+                    fontSize: {
+                        "headline-lg": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+                        "data-sm": ["12px", { "lineHeight": "16px", "fontWeight": "500" }],
+                        "headline-md": ["20px", { "lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+                        "body-lg": ["16px", { "lineHeight": "24px", "fontWeight": "400" }],
+                        "data-md": ["14px", { "lineHeight": "20px", "fontWeight": "500" }],
+                        "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+                        "label-caps": ["11px", { "lineHeight": "16px", "letterSpacing": "0.05em", "fontWeight": "700" }],
+                        "data-lg": ["16px", { "lineHeight": "24px", "fontWeight": "600" }]
+                    }
+                }
+            }
+        }
+    </script>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="antialiased min-h-screen flex flex-col selection:bg-primary selection:text-on-primary">
+<!-- TopAppBar -->
+<header class="bg-surface/40 dark:bg-surface/40 backdrop-blur-md flex justify-between items-center px-margin-mobile h-16 w-full sticky top-0 z-50 border-b border-white/10 flat no shadows">
+<div class="flex items-center gap-sm">
+<button class="text-on-surface-variant hover:bg-white/5 transition-colors p-2 rounded-full hidden md:block">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 0;">menu</span>
+</button>
+<div class="text-headline-lg font-headline-lg font-black text-primary dark:text-primary tracking-tighter">TRADEX</div>
+</div>
+<div class="hidden md:flex items-center gap-lg">
+<a class="text-on-surface-variant hover:bg-white/5 transition-colors px-3 py-2 rounded-md font-body-md text-body-md" href="#">Markets</a>
+<a class="text-on-surface-variant hover:bg-white/5 transition-colors px-3 py-2 rounded-md font-body-md text-body-md" href="#">Portfolio</a>
+</div>
+<div class="flex items-center gap-sm">
+<div class="flex items-center gap-xs bg-surface-container-high rounded-full px-3 py-1.5 border border-white/5">
+<span class="material-symbols-outlined text-primary text-[18px]">account_balance_wallet</span>
+<span class="font-data-md text-data-md text-on-surface">₹12,450.00</span>
+</div>
+<img class="w-8 h-8 rounded-full border border-outline-variant object-cover ml-2" data-alt="A small, circular avatar portrait of a professional trader in a dark studio setting. The lighting is moody with subtle green highlights, matching a modern fintech platform aesthetic. High contrast, sharp focus, 8k resolution." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBsJ6yFWIEWOIW-_gyPJdbEXYhJcQY09sO9JEh1K0_WLfOPE77PgB7-UschjC6niwF3pIyIhcFbOPHhdoXHlvFhT7_w7O2WFadrwJbyeGKuRj5up3T8iHRs3drEe-bfPbPmHHwg-zHARkxFkf2s946HinxpzNA7J7X30t8AqBpGw704N8o4eaCQxPKxUzTEahLeSOncBNXWPxBXPEUWUHBhY08pEAnIDYPQaHKjAAgpYZZDYUT2bgImCbw_cbCfqkzaz2ZWb8F7hD3x"/>
+</div>
+</header>
+<!-- Main Layout Grid -->
+<main class="flex-1 w-full max-w-7xl mx-auto px-margin-mobile md:px-lg py-lg grid grid-cols-1 lg:grid-cols-12 gap-lg relative pb-32 md:pb-lg">
+<!-- Left Column: Market Details & Admin Forms -->
+<div class="lg:col-span-8 flex flex-col gap-lg">
+<!-- Context & Breadcrumbs -->
+<div class="flex items-center gap-2 text-on-surface-variant font-body-md text-body-md">
+<a class="hover:text-primary transition-colors" href="#">Markets</a>
+<span class="material-symbols-outlined text-[16px]">chevron_right</span>
+<a class="hover:text-primary transition-colors" href="#">Politics</a>
+<span class="material-symbols-outlined text-[16px]">chevron_right</span>
+<span class="text-on-surface">US Elections 2024</span>
+</div>
+<!-- Main Market Header -->
+<div class="glass-card rounded-xl p-md md:p-lg flex flex-col gap-md relative overflow-hidden group">
+<!-- Subtle background gradient hint -->
+<div class="absolute -right-20 -top-20 w-64 h-64 bg-primary/5 rounded-full blur-3xl group-hover:bg-primary/10 transition-colors duration-500 pointer-events-none"></div>
+<div class="flex items-start justify-between z-10">
+<div class="flex flex-col gap-2">
+<div class="flex items-center gap-2">
+<span class="bg-surface-container-highest text-on-surface px-2 py-1 rounded-DEFAULT font-label-caps text-label-caps border border-outline-variant">POLITICS</span>
+<span class="bg-primary/10 text-primary px-2 py-1 rounded-DEFAULT font-label-caps text-label-caps border border-primary/20 flex items-center gap-1">
+<span class="material-symbols-outlined text-[12px]">verified</span> VERIFIED
+                            </span>
+<span class="bg-secondary-container/20 text-secondary px-2 py-1 rounded-DEFAULT font-label-caps text-label-caps border border-secondary-container">DRAFT</span>
+</div>
+<h1 class="font-headline-lg text-headline-lg text-on-surface leading-tight mt-1">
+                            Will Candidate X win the 2024 Presidential Election?
+                        </h1>
+</div>
+<div class="hidden sm:flex flex-col items-end">
+<span class="font-body-md text-body-md text-on-surface-variant">Implied Prob.</span>
+<span class="font-data-lg text-data-lg text-primary">64.5%</span>
+</div>
+</div>
+<div class="z-10 mt-2">
+<p class="font-body-md text-body-md text-on-surface-variant max-w-2xl leading-relaxed">
+                        This market resolves to YES if Candidate X is sworn in as the President of the United States on January 20, 2025. 
+                        Resolution source will be official announcements from the Federal Election Commission and major news networks (AP, Reuters).
+                        Trading closes on Nov 4, 2024. Early settlement may occur if the result is mathematically irreversible.
+                    </p>
+</div>
+<div class="flex flex-wrap items-center gap-4 mt-2 pt-4 border-t border-white/5 z-10">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-on-surface-variant text-[18px]">calendar_month</span>
+<span class="font-body-md text-body-md text-on-surface-variant">Closes: <strong class="text-on-surface font-semibold">Nov 4, 2024</strong></span>
+</div>
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-on-surface-variant text-[18px]">gavel</span>
+<span class="font-body-md text-body-md text-on-surface-variant">Oracle: <strong class="text-on-surface font-semibold">Associated Press</strong></span>
+</div>
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-on-surface-variant text-[18px]">laundry</span>
+<span class="font-body-md text-body-md text-on-surface-variant">Pool: <strong class="font-data-md text-on-surface">₹24,500,000</strong></span>
+</div>
+</div>
+</div>
+<!-- ADMIN: Create / Edit Market Form (Bento Style) -->
+<div class="grid grid-cols-1 md:grid-cols-2 gap-md">
+<!-- Setup Details -->
+<div class="glass-panel rounded-xl p-md border border-outline-variant/30 flex flex-col gap-4">
+<div class="flex items-center justify-between border-b border-white/5 pb-2">
+<h2 class="font-headline-md text-headline-md text-on-surface flex items-center gap-2">
+<span class="material-symbols-outlined text-primary">settings_suggest</span>
+                            Market Setup
+                        </h2>
+</div>
+<div class="flex flex-col gap-3">
+<label class="flex flex-col gap-1">
+<span class="font-body-md text-body-md text-on-surface-variant">Base Asset Symbol</span>
+<input class="w-full rounded-md font-data-md p-2 focus:ring-1 focus:ring-primary" placeholder="e.g. US_ELEC_X" type="text"/>
+</label>
+<div class="grid grid-cols-2 gap-3">
+<label class="flex flex-col gap-1">
+<span class="font-body-md text-body-md text-on-surface-variant">Initial Liquidity (₹)</span>
+<input class="w-full rounded-md font-data-md p-2 focus:ring-1 focus:ring-primary" placeholder="500000" type="number"/>
+</label>
+<label class="flex flex-col gap-1">
+<span class="font-body-md text-body-md text-on-surface-variant">Maker Fee (%)</span>
+<input class="w-full rounded-md font-data-md p-2 focus:ring-1 focus:ring-primary" placeholder="0.5" step="0.1" type="number"/>
+</label>
+</div>
+<label class="flex flex-col gap-1">
+<span class="font-body-md text-body-md text-on-surface-variant">Category</span>
+<select class="w-full rounded-md font-body-md p-2 focus:ring-1 focus:ring-primary appearance-none">
+<option>Politics</option>
+<option>Sports</option>
+<option>Crypto</option>
+<option>Economics</option>
+</select>
+</label>
+</div>
+</div>
+<!-- Rules & Resolution -->
+<div class="glass-panel rounded-xl p-md border border-outline-variant/30 flex flex-col justify-between">
+<div class="flex flex-col gap-4">
+<div class="flex items-center justify-between border-b border-white/5 pb-2">
+<h2 class="font-headline-md text-headline-md text-on-surface flex items-center gap-2">
+<span class="material-symbols-outlined text-primary">rule</span>
+                                Resolution Rules
+                            </h2>
+</div>
+<div class="flex flex-col gap-3">
+<label class="flex flex-col gap-1">
+<span class="font-body-md text-body-md text-on-surface-variant">Resolution Source URI</span>
+<input class="w-full rounded-md font-data-sm text-data-sm p-2 text-primary focus:ring-1 focus:ring-primary" placeholder="https://api.oracle.com/v1/..." type="text"/>
+</label>
+<label class="flex flex-col gap-1">
+<span class="font-body-md text-body-md text-on-surface-variant">Auto-Resolve Condition</span>
+<textarea class="w-full rounded-md font-data-sm p-2 focus:ring-1 focus:ring-primary resize-none" placeholder="JSON logic or description..." rows="2"></textarea>
+</label>
+</div>
+</div>
+<div class="mt-4 flex gap-2">
+<button class="flex-1 bg-surface-container-high hover:bg-surface-variant text-on-surface font-body-md py-2 rounded-lg border border-outline-variant transition-colors">
+                            Save Draft
+                        </button>
+<button class="flex-1 bg-primary text-on-primary font-body-md font-semibold py-2 rounded-lg hover:bg-primary-fixed transition-colors shadow-[0_0_15px_rgba(16,185,129,0.3)]">
+                            Deploy Market
+                        </button>
+</div>
+</div>
+</div>
+<!-- ADMIN: Resolve Market Modal/Interface (Simulated inline for context) -->
+<div class="glass-card rounded-xl p-md border-l-4 border-l-secondary-container mt-4 relative overflow-hidden">
+<div class="absolute inset-0 bg-secondary-container/5 pointer-events-none"></div>
+<div class="flex items-center justify-between mb-4 z-10 relative">
+<h2 class="font-headline-md text-headline-md text-on-surface flex items-center gap-2">
+<span class="material-symbols-outlined text-secondary">gavel</span>
+                        Admin Resolution Action Required
+                    </h2>
+<span class="bg-secondary-container text-on-secondary px-2 py-1 rounded font-label-caps text-[10px] animate-pulse">SETTLEMENT PENDING</span>
+</div>
+<p class="font-body-md text-body-md text-on-surface-variant mb-6 z-10 relative">
+                    The trading period has concluded. Please select the final outcome to settle all contracts and distribute payouts. 
+                    <strong class="text-error">This action is irreversible.</strong>
+</p>
+<div class="grid grid-cols-2 gap-4 z-10 relative">
+<button class="flex flex-col items-center justify-center p-4 rounded-xl border border-trade-buy/30 bg-trade-buy/10 hover:bg-trade-buy/20 transition-all group">
+<span class="font-headline-lg text-headline-lg text-trade-buy font-black mb-1">YES</span>
+<span class="font-body-md text-body-md text-on-surface-variant group-hover:text-on-surface">Settle in favor of YES</span>
+</button>
+<button class="flex flex-col items-center justify-center p-4 rounded-xl border border-trade-sell/30 bg-trade-sell/10 hover:bg-trade-sell/20 transition-all group">
+<span class="font-headline-lg text-headline-lg text-trade-sell font-black mb-1">NO</span>
+<span class="font-body-md text-body-md text-on-surface-variant group-hover:text-on-surface">Settle in favor of NO</span>
+</button>
+</div>
+</div>
+<!-- Settlement Results / Payout Stats (Mock Data) -->
+<div class="glass-panel rounded-xl p-md mt-4">
+<h3 class="font-headline-md text-headline-md text-on-surface mb-4 border-b border-white/5 pb-2">Estimated Settlement Preview</h3>
+<div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+<div class="flex flex-col">
+<span class="font-body-md text-on-surface-variant text-[12px]">Total Volume</span>
+<span class="font-data-lg text-on-surface">₹42,105,000</span>
+</div>
+<div class="flex flex-col">
+<span class="font-body-md text-on-surface-variant text-[12px]">Open Interest</span>
+<span class="font-data-lg text-on-surface">₹18,450,000</span>
+</div>
+<div class="flex flex-col">
+<span class="font-body-md text-on-surface-variant text-[12px]">YES Payout Pool</span>
+<span class="font-data-lg text-trade-buy">₹11,900,250</span>
+</div>
+<div class="flex flex-col">
+<span class="font-body-md text-on-surface-variant text-[12px]">NO Payout Pool</span>
+<span class="font-data-lg text-trade-sell">₹6,549,750</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Right Column: Order Book & Trading Interface (Desktop view, simplified for Admin context) -->
+<div class="lg:col-span-4 flex flex-col gap-lg h-full">
+<!-- Order Book Snippet -->
+<div class="glass-panel rounded-xl flex flex-col flex-1 border border-outline-variant/30 overflow-hidden min-h-[400px]">
+<div class="p-3 border-b border-white/5 flex justify-between items-center bg-surface-container-high/50">
+<span class="font-headline-md text-[16px] text-on-surface font-semibold">Order Book</span>
+<span class="font-data-sm text-on-surface-variant">Spread: ₹0.02</span>
+</div>
+<!-- Table Header -->
+<div class="grid grid-cols-3 px-3 py-2 border-b border-white/5 font-label-caps text-on-surface-variant text-[10px]">
+<div class="text-left">Price (₹)</div>
+<div class="text-right">Size</div>
+<div class="text-right">Total</div>
+</div>
+<!-- Asks (NO) -->
+<div class="flex flex-col overflow-y-auto max-h-[200px] flex-col-reverse text-trade-sell font-data-sm relative group">
+<div class="absolute inset-0 bg-gradient-to-t from-trade-sell/5 to-transparent pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity"></div>
+<!-- Rows -->
+<div class="grid grid-cols-3 px-3 py-1 hover:bg-white/5 cursor-pointer relative z-10">
+<div class="text-left">0.68</div>
+<div class="text-right text-on-surface">12,450</div>
+<div class="text-right text-on-surface-variant">8,466</div>
+<div class="absolute right-0 top-0 bottom-0 bg-trade-sell/10 z-[-1]" style="width: 45%;"></div>
+</div>
+<div class="grid grid-cols-3 px-3 py-1 hover:bg-white/5 cursor-pointer relative z-10">
+<div class="text-left">0.67</div>
+<div class="text-right text-on-surface">5,200</div>
+<div class="text-right text-on-surface-variant">3,484</div>
+<div class="absolute right-0 top-0 bottom-0 bg-trade-sell/10 z-[-1]" style="width: 25%;"></div>
+</div>
+<div class="grid grid-cols-3 px-3 py-1 hover:bg-white/5 cursor-pointer relative z-10">
+<div class="text-left">0.65</div>
+<div class="text-right text-on-surface">8,900</div>
+<div class="text-right text-on-surface-variant">5,785</div>
+<div class="absolute right-0 top-0 bottom-0 bg-trade-sell/10 z-[-1]" style="width: 35%;"></div>
+</div>
+</div>
+<!-- Spread/Current Price Indicator -->
+<div class="flex items-center justify-between px-3 py-2 border-y border-white/5 bg-surface-container-highest/30">
+<div class="font-data-lg text-primary flex items-center gap-1">
+                        0.64 <span class="material-symbols-outlined text-[14px]">arrow_upward</span>
+</div>
+<div class="font-body-md text-on-surface-variant text-[12px]">Last Traded Price</div>
+</div>
+<!-- Bids (YES) -->
+<div class="flex flex-col overflow-y-auto max-h-[200px] text-trade-buy font-data-sm relative group">
+<div class="absolute inset-0 bg-gradient-to-b from-trade-buy/5 to-transparent pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity"></div>
+<!-- Rows -->
+<div class="grid grid-cols-3 px-3 py-1 hover:bg-white/5 cursor-pointer relative z-10">
+<div class="text-left">0.63</div>
+<div class="text-right text-on-surface">15,000</div>
+<div class="text-right text-on-surface-variant">9,450</div>
+<div class="absolute right-0 top-0 bottom-0 bg-trade-buy/10 z-[-1]" style="width: 60%;"></div>
+</div>
+<div class="grid grid-cols-3 px-3 py-1 hover:bg-white/5 cursor-pointer relative z-10">
+<div class="text-left">0.62</div>
+<div class="text-right text-on-surface">4,300</div>
+<div class="text-right text-on-surface-variant">2,666</div>
+<div class="absolute right-0 top-0 bottom-0 bg-trade-buy/10 z-[-1]" style="width: 20%;"></div>
+</div>
+<div class="grid grid-cols-3 px-3 py-1 hover:bg-white/5 cursor-pointer relative z-10">
+<div class="text-left">0.60</div>
+<div class="text-right text-on-surface">22,100</div>
+<div class="text-right text-on-surface-variant">13,260</div>
+<div class="absolute right-0 top-0 bottom-0 bg-trade-buy/10 z-[-1]" style="width: 80%;"></div>
+</div>
+</div>
+</div>
+<!-- Quick Action (Contextual) -->
+<div class="glass-panel p-md rounded-xl border border-outline-variant/30 mt-auto">
+<div class="flex items-center justify-between mb-2">
+<span class="font-body-md text-on-surface">Market Status</span>
+<span class="bg-secondary-container/20 text-secondary px-2 py-0.5 rounded font-label-caps text-[10px] border border-secondary-container/50">DRAFT</span>
+</div>
+<p class="font-body-md text-[12px] text-on-surface-variant mb-4 leading-tight">
+                    This market is not yet visible to traders. Complete setup and deploy to open order books.
+                </p>
+<button class="w-full bg-surface-container-highest hover:bg-surface-variant text-on-surface font-body-md py-2 rounded-lg border border-outline-variant transition-colors flex items-center justify-center gap-2">
+<span class="material-symbols-outlined text-[18px]">visibility</span>
+                    Preview User View
+                </button>
+</div>
+</div>
+</main>
+<!-- BottomNavBar (Mobile Only) -->
+<nav class="md:hidden bg-surface-container/60 dark:bg-surface-container/60 backdrop-blur-lg docked full-width bottom-0 rounded-t-xl border-t border-white/10 shadow-2xl fixed bottom-0 w-full z-50 flex justify-around items-center px-4 py-2 pb-safe">
+<a class="flex flex-col items-center justify-center text-primary bg-primary/10 rounded-xl px-3 py-1 active-nav" href="#">
+<span class="material-symbols-outlined mb-1">leaderboard</span>
+<span class="font-label-caps text-label-caps">Markets</span>
+</a>
+<a class="flex flex-col items-center justify-center text-on-surface-variant hover:text-primary transition-colors px-3 py-1" href="#">
+<span class="material-symbols-outlined mb-1">account_balance_wallet</span>
+<span class="font-label-caps text-label-caps">Portfolio</span>
+</a>
+<a class="flex flex-col items-center justify-center text-on-surface-variant hover:text-primary transition-colors px-3 py-1" href="#">
+<span class="material-symbols-outlined mb-1">receipt_long</span>
+<span class="font-label-caps text-label-caps">Orders</span>
+</a>
+<a class="flex flex-col items-center justify-center text-on-surface-variant hover:text-primary transition-colors px-3 py-1" href="#">
+<span class="material-symbols-outlined mb-1">account_circle</span>
+<span class="font-label-caps text-label-caps">Wallet</span>
+</a>
+</nav>
+</body></html>

@@ -1,4 +1,4 @@
-import { Controller, Get, UseGuards, Request } from '@nestjs/common';
+import { Controller, Get, Param, UseGuards, Request } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth } from '@nestjs/swagger';
 import { PositionService } from './position.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
@@ -13,5 +13,10 @@ export class PositionController {
   @Get()
   async findUserPositions(@Request() req) {
     return this.positionService.getUserPositions(req.user.id);
+  }
+
+  @Get('market/:marketId')
+  async findUserPositionsForMarket(@Request() req, @Param('marketId') marketId: string) {
+    return this.positionService.getUserPositionForMarket(req.user.id, marketId);
   }
 }

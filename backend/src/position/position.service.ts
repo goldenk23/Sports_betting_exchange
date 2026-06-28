@@ -59,28 +59,27 @@ export class PositionService {
                 `Updated position for user ${userId} in market ${marketId} after BUY: quantity=${position.quantity}, averageEntryPrice=${position.averageEntryPrice}, totalCost=${position.totalCost}`
             )
         }else{
-            // Selling Decreases position or create a short position because we allow negative positions
-            if(position.quantity >= quantity){
-                // Selling from a long position
-                const avgCost = Number(position.averageEntryPrice)
-                const realizedPnl = (price - avgCost) * quantity;//profit or loss from the sale
-                position.quantity -= quantity;
-                position.totalCost = Math.max(0, position.totalCost - (avgCost * quantity));//reduce the total cost by the cost of the sold quantity
-                position.realizedPnl = Number(position.realizedPnl) + realizedPnl;//update the realized PnL with the profit/loss from this sale
-                if(position.quantity > 0){
-                    position.averageEntryPrice = position.totalCost / position.quantity;
-                }else {
-                    position.averageEntryPrice = 0;
-                    position.totalCost = 0;
-                }
-
-                this.logger.debug(
-                    `Updated position for user ${userId} in market ${marketId} after SELL: quantity=${position.quantity}, averageEntryPrice=${position.averageEntryPrice}, totalCost=${position.totalCost}, realizedPnl=${position.realizedPnl}`
-                )
-            }else{
-                // trying to sell more than owned, create a short position
-                throw new Error(`Cannot sell ${quantity} contracts when only ${position.quantity} are available. Short selling is not supported in this implementation.`);
+            // Selling: reduce the long, or go negative (a short position).
+            // Per the documented design ("we allow negative positions"), a SELL
+            // beyond holdings opens/extends a short rather than being rejected.
+            // ponytail: PnL here uses the current avg cost for the whole quantity;
+            // for the portion that flips long->short this is approximate. Upgrade
+            // path: split the close-long leg from the new-short leg and price each.
+            const avgCost = Number(position.averageEntryPrice);
+            const realizedPnl = (price - avgCost) * quantity;
+            position.quantity -= quantity; // may become negative (short)
+            position.totalCost = Math.max(0, position.totalCost - avgCost * quantity);
+            position.realizedPnl = Number(position.realizedPnl) + realizedPnl;
+            if(position.quantity > 0){
+                position.averageEntryPrice = position.totalCost / position.quantity;
+            }else {
+                position.averageEntryPrice = 0;
+                position.totalCost = 0;
             }
+
+            this.logger.debug(
+                `Updated position for user ${userId} in market ${marketId} after SELL: quantity=${position.quantity}, averageEntryPrice=${position.averageEntryPrice}, totalCost=${position.totalCost}, realizedPnl=${position.realizedPnl}`
+            )
         }
         await manager.save(Position, position);
     }

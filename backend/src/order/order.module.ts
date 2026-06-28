@@ -8,7 +8,7 @@ import { WalletModule } from '../wallet/wallet.module';
 import { TradeModule } from '../trade/trade.module';
 import { PositionModule } from '../position/position.module';
 import { MatchingEngine } from '../matching-engine/matching_engine';
-import { PubSubService } from '../redis/pubsub.service';
+import { GatewayModule } from '../gateway/gateway.module';
 
 @Module({
   imports: [
@@ -17,6 +17,7 @@ import { PubSubService } from '../redis/pubsub.service';
     forwardRef(() => WalletModule),
     forwardRef(() => TradeModule),
     forwardRef(() => PositionModule),
+    forwardRef(() => GatewayModule),
   ],
   controllers: [OrderController],
   providers: [
@@ -28,10 +29,6 @@ import { PubSubService } from '../redis/pubsub.service';
     {
       provide: 'MATCHING_ENGINE',
       useClass: MatchingEngine,
-    },
-    {
-      provide: 'PUB_SUB_SERVICE',
-      useClass: PubSubService,
     },
   ],
   exports: [OrderService, 'ORDER_PLACEMENT_SERVICE', 'MATCHING_ENGINE'],

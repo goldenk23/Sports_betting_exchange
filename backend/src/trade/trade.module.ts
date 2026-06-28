@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { Trade } from './entities/trade.entities';
+import { Trade } from './entities/trade.entity';
 import { TradeService } from './trade.service';
 import { TradeController } from './trade.controller';
 

@@ -65,6 +65,9 @@ export class MarketGateway implements OnGatewayConnection, OnGatewayDisconnect {
             const payload = this.jwtService.verify(token as string);
             client.data.userId = payload.sub; // attach userId to the client object for later use
             client.data.email = payload.email;
+            // Join a per-user room so order-update events can be delivered to all of
+            // this user's sockets (across instances, via the Redis socket.io adapter).
+            await client.join(`user-${payload.sub}`);
             console.log(`Client connected: ${client.id}, User ID: ${client.data.userId}`);
         } catch (error: any) {
             console.error('❌ WebSocket authentication failed:', error.message);
@@ -133,18 +136,28 @@ export class MarketGateway implements OnGatewayConnection, OnGatewayDisconnect {
     }
 
     /**
-     * Broadcast order book updates to all clients in a specific market room
+     * Broadcast a full order book snapshot to everyone in a market room.
+     * Called by OrderService after an order is placed/cancelled (post-commit).
+     * The Redis socket.io adapter fans this out across all server instances, so
+     * we emit exactly once here — no app-level pub/sub re-broadcast needed.
      */
-    broadcastOrderBookUpdate(marketId: string, orderBook: any) {
-        const roomName = `market-${marketId}`;
-        this.server.to(roomName).emit('orderBook-update', { marketId, orderBook });
+    emitOrderBook(marketId: string, orderBook: any) {
+        this.server?.to(`market-${marketId}`).emit('orderBook-update', { marketId, orderBook });
     }
 
     /**
-     * Broadcast order execution updates(trade) to all clients in a specific market room
+     * Broadcast an executed trade to everyone in a market room.
      */
-    broadcastOrderExecution(marketId: string, tradeDetails: any) {
-        const roomName = `market-${marketId}`;
-        this.server.to(roomName).emit('orderExecution-update', { marketId, tradeDetails });
+    emitTrade(marketId: string, trade: any) {
+        this.server?.to(`market-${marketId}`).emit('trade', { marketId, trade });
+    }
+
+    /**
+     * Notify a single user that one of their orders changed state.
+     * type: 'new' | 'partial' | 'filled' | 'cancelled'
+     */
+    emitOrderUpdate(userId: string, type: string, order: any) {
+        if (!userId) return;
+        this.server?.to(`user-${userId}`).emit('order-update', { type, order });
     }
 }

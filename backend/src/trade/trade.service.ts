@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, EntityManager } from 'typeorm';
-import { Trade } from './entities/trade.entities';
+import { Trade } from './entities/trade.entity';
 
 @Injectable()
 export class TradeService {

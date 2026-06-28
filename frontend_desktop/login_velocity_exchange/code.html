@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Velocity Exchange - Production-Grade Auth Page</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+        .glass-card {
+            background: rgba(19, 19, 21, 0.5); /* Zinc-950 base */
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(60, 74, 66, 0.5); /* Outline variant */
+            box-shadow: 0 24px 48px -12px rgba(0, 0, 0, 0.5);
+        }
+        .input-base {
+            background: rgba(28, 27, 29, 0.5); /* surface-container-low */
+            border: 1px solid rgba(134, 148, 138, 0.3); /* outline */
+            color: #e5e1e4; /* on-surface */
+            transition: all 0.2s ease-in-out;
+        }
+        .input-base:focus {
+            outline: none;
+            border-color: #4edea3; /* primary */
+            box-shadow: 0 0 0 1px #4edea3;
+        }
+        .btn-primary {
+            background-color: #4edea3; /* primary */
+            color: #002113; /* on-primary-fixed */
+            transition: background-color 0.2s, transform 0.1s;
+        }
+        .btn-primary:hover {
+            background-color: #6ffbbe; /* primary-fixed */
+        }
+        .btn-primary:active {
+            transform: scale(0.98);
+        }
+        .toggle-btn {
+            color: #bbcabf; /* on-surface-variant */
+            border-bottom: 2px solid transparent;
+            transition: all 0.2s;
+        }
+        .toggle-btn.active {
+            color: #4edea3; /* primary */
+            border-bottom-color: #4edea3;
+            font-weight: 600;
+        }
+        .fade-enter-active, .fade-leave-active {
+            transition: opacity 0.3s ease, transform 0.3s ease;
+        }
+        .fade-enter-from, .fade-leave-to {
+            opacity: 0;
+            transform: translateY(10px);
+        }
+        
+        /* Validation check styling */
+        .val-check { color: #bbcabf; transition: color 0.2s; }
+        .val-check.valid { color: #4edea3; }
+        .val-check.invalid { color: #ffb4ab; }
+        
+        /* Layout utility for absolute centering */
+        .absolute-center {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+        }
+    </style>
+<script id="tailwind-config">
+        tailwind.config = {
+          darkMode: "class",
+          theme: {
+            extend: {
+              "colors": {
+                      "on-tertiary-fixed": "#001e2f",
+                      "secondary-fixed-dim": "#ffb2b7",
+                      "on-primary-fixed-variant": "#005236",
+                      "on-secondary-fixed": "#40000d",
+                      "inverse-on-surface": "#313032",
+                      "on-secondary-container": "#ffc2c4",
+                      "inverse-surface": "#e5e1e4",
+                      "tertiary-container": "#23acf1",
+                      "on-primary": "#003824",
+                      "tertiary": "#89ceff",
+                      "tertiary-fixed": "#c9e6ff",
+                      "outline-variant": "#3c4a42",
+                      "on-surface": "#e5e1e4",
+                      "error-container": "#93000a",
+                      "surface": "#131315",
+                      "on-error-container": "#ffdad6",
+                      "surface-container-lowest": "#0e0e10",
+                      "primary-fixed": "#6ffbbe",
+                      "surface-container-high": "#2a2a2c",
+                      "on-tertiary-container": "#003d59",
+                      "surface-container-highest": "#353437",
+                      "inverse-primary": "#006c49",
+                      "on-primary-container": "#00422b",
+                      "surface-variant": "#353437",
+                      "primary": "#4edea3",
+                      "secondary-container": "#b50036",
+                      "secondary-fixed": "#ffdadb",
+                      "surface-bright": "#39393b",
+                      "primary-container": "#10b981",
+                      "on-surface-variant": "#bbcabf",
+                      "tertiary-fixed-dim": "#89ceff",
+                      "on-background": "#e5e1e4",
+                      "surface-dim": "#131315",
+                      "on-secondary": "#67001b",
+                      "on-secondary-fixed-variant": "#92002a",
+                      "surface-tint": "#4edea3",
+                      "outline": "#86948a",
+                      "surface-container-low": "#1c1b1d",
+                      "on-tertiary": "#00344d",
+                      "secondary": "#ffb2b7",
+                      "on-primary-fixed": "#002113",
+                      "surface-container": "#201f22",
+                      "error": "#ffb4ab",
+                      "background": "#131315",
+                      "on-tertiary-fixed-variant": "#004c6e",
+                      "primary-fixed-dim": "#4edea3",
+                      "on-error": "#690005"
+              },
+              "borderRadius": {
+                      "DEFAULT": "0.125rem",
+                      "lg": "0.25rem",
+                      "xl": "0.5rem",
+                      "full": "0.75rem"
+              },
+              "spacing": {
+                      "gutter": "12px",
+                      "unit": "4px",
+                      "component-padding-x": "12px",
+                      "container-margin": "16px",
+                      "component-padding-y": "8px"
+              },
+              "fontFamily": {
+                      "body-md": [
+                              "Inter"
+                      ],
+                      "headline-md": [
+                              "Inter"
+                      ],
+                      "display-lg": [
+                              "Inter"
+                      ],
+                      "data-lg": [
+                              "JetBrains Mono"
+                      ],
+                      "data-md": [
+                              "JetBrains Mono"
+                      ],
+                      "label-xs": [
+                              "Inter"
+                      ]
+              },
+              "fontSize": {
+                      "body-md": [
+                              "14px",
+                              {
+                                      "lineHeight": "1.5",
+                                      "fontWeight": "400"
+                              }
+                      ],
+                      "headline-md": [
+                              "20px",
+                              {
+                                      "lineHeight": "1.4",
+                                      "fontWeight": "600"
+                              }
+                      ],
+                      "display-lg": [
+                              "32px",
+                              {
+                                      "lineHeight": "1.2",
+                                      "letterSpacing": "-0.02em",
+                                      "fontWeight": "700"
+                              }
+                      ],
+                      "data-lg": [
+                              "18px",
+                              {
+                                      "lineHeight": "1",
+                                      "fontWeight": "600"
+                              }
+                      ],
+                      "data-md": [
+                              "14px",
+                              {
+                                      "lineHeight": "1",
+                                      "fontWeight": "500"
+                              }
+                      ],
+                      "label-xs": [
+                              "11px",
+                              {
+                                      "lineHeight": "1",
+                                      "letterSpacing": "0.05em",
+                                      "fontWeight": "600"
+                              }
+                      ]
+              }
+            }
+          }
+        }
+    </script>
+</head>
+<body class="bg-background text-on-background font-body-md min-h-screen relative overflow-hidden flex items-center justify-center">
+<!-- Background Shader -->
+
+<!-- Overlay gradient for better legibility -->
+<div class="absolute inset-0 bg-gradient-to-b from-background/40 to-background/90 z-0 pointer-events-none"></div>
+<!-- Main Auth Card -->
+<main class="relative z-10 w-full max-w-[420px] px-container-margin md:px-0">
+<div class="glass-card rounded-xl overflow-hidden flex flex-col">
+<!-- Header / Branding -->
+<header class="p-6 text-center border-b border-outline-variant/30 flex flex-col items-center gap-2">
+<div class="flex items-center gap-2 mb-2">
+<span class="material-symbols-outlined text-primary text-[32px]">speed</span>
+<h1 class="text-display-lg font-display-lg text-primary tracking-tight m-0">Velocity</h1>
+</div>
+<p class="text-on-surface-variant font-body-md text-body-md">The Next Generation of Prediction Markets.</p>
+<div class="mt-2 inline-flex items-center gap-1 bg-surface-container-high/50 px-3 py-1 rounded-full border border-outline-variant/50">
+<span class="material-symbols-outlined text-primary text-[14px]">payments</span>
+<span class="text-label-xs font-label-xs text-on-surface-variant">Fixed Payout: <span class="text-primary font-bold">₹100</span> per contract</span>
+</div>
+</header>
+<!-- Toggle Controls -->
+<div class="flex w-full border-b border-outline-variant/30">
+<button class="flex-1 py-3 text-body-md font-headline-md toggle-btn active" id="tab-login" onclick="switchTab('login')">Login</button>
+<button class="flex-1 py-3 text-body-md font-headline-md toggle-btn" id="tab-register" onclick="switchTab('register')">Register</button>
+</div>
+<!-- Form Container -->
+<div class="p-6 relative min-h-[380px]">
+<!-- LOGIN FORM -->
+<form class="flex flex-col gap-4 absolute w-[calc(100%-3rem)] left-6 transition-all duration-300 opacity-100 translate-y-0" id="form-login" onsubmit="event.preventDefault();">
+<div class="flex flex-col gap-1">
+<label class="text-label-xs font-label-xs text-on-surface-variant uppercase">Email Address</label>
+<div class="relative">
+<span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-outline text-[18px]">mail</span>
+<input class="input-base w-full h-10 rounded-lg pl-9 pr-3 text-body-md font-data-md" placeholder="trader@velocity.exchange" required="" type="email"/>
+</div>
+</div>
+<div class="flex flex-col gap-1">
+<div class="flex justify-between items-center">
+<label class="text-label-xs font-label-xs text-on-surface-variant uppercase">Password</label>
+<a class="text-label-xs font-label-xs text-primary hover:underline" href="#">Forgot?</a>
+</div>
+<div class="relative">
+<span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-outline text-[18px]">lock</span>
+<input class="input-base w-full h-10 rounded-lg pl-9 pr-10 text-body-md font-data-md" placeholder="••••••••" required="" type="password"/>
+<button class="absolute right-3 top-1/2 -translate-y-1/2 text-outline hover:text-primary transition-colors" type="button">
+<span class="material-symbols-outlined text-[18px]">visibility_off</span>
+</button>
+</div>
+</div>
+<button class="btn-primary w-full h-12 rounded-lg text-headline-md font-headline-md mt-4 flex items-center justify-center gap-2" type="submit">
+                        Enter Terminal
+                        <span class="material-symbols-outlined text-[18px]">arrow_forward</span>
+</button>
+<div class="mt-4 flex items-center gap-3">
+<div class="h-px bg-outline-variant/50 flex-1"></div>
+<span class="text-label-xs font-label-xs text-outline">OR</span>
+<div class="h-px bg-outline-variant/50 flex-1"></div>
+</div>
+<button class="mt-2 w-full h-10 rounded-lg border border-outline-variant/50 bg-surface-container-low hover:bg-surface-variant/30 text-on-surface text-body-md font-headline-md transition-colors flex items-center justify-center gap-2" type="button">
+<svg class="w-4 h-4" fill="currentColor" viewbox="0 0 24 24"><path d="M12.545,10.239v3.821h5.445c-0.712,2.315-2.647,3.972-5.445,3.972c-3.332,0-6.033-2.701-6.033-6.032s2.701-6.032,6.033-6.032c1.498,0,2.866,0.549,3.921,1.453l2.814-2.814C17.503,2.988,15.139,2,12.545,2C7.021,2,2.543,6.477,2.543,12s4.478,10,10.002,10c8.396,0,10.249-7.85,9.426-11.748L12.545,10.239z"></path></svg>
+                        Continue with Google
+                    </button>
+</form>
+<!-- REGISTER FORM -->
+<form class="flex flex-col gap-4 absolute w-[calc(100%-3rem)] left-6 transition-all duration-300 opacity-0 translate-y-4 pointer-events-none" id="form-register" onsubmit="event.preventDefault();">
+<div class="flex flex-col gap-1">
+<label class="text-label-xs font-label-xs text-on-surface-variant uppercase">Trader Handle</label>
+<div class="relative">
+<span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-outline text-[18px]">person</span>
+<input class="input-base w-full h-10 rounded-lg pl-9 pr-3 text-body-md font-data-md" placeholder="quant_king" required="" type="text"/>
+</div>
+</div>
+<div class="flex flex-col gap-1">
+<label class="text-label-xs font-label-xs text-on-surface-variant uppercase">Email Address</label>
+<div class="relative">
+<span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-outline text-[18px]">mail</span>
+<input class="input-base w-full h-10 rounded-lg pl-9 pr-3 text-body-md font-data-md" placeholder="trader@velocity.exchange" required="" type="email"/>
+</div>
+</div>
+<div class="flex flex-col gap-1">
+<label class="text-label-xs font-label-xs text-on-surface-variant uppercase">Master Password</label>
+<div class="relative">
+<span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-outline text-[18px]">vpn_key</span>
+<input class="input-base w-full h-10 rounded-lg pl-9 pr-10 text-body-md font-data-md" id="reg-password" oninput="validatePassword()" placeholder="Create strong password" required="" type="password"/>
+<button class="absolute right-3 top-1/2 -translate-y-1/2 text-outline hover:text-primary transition-colors" type="button">
+<span class="material-symbols-outlined text-[18px]">visibility_off</span>
+</button>
+</div>
+<!-- High Fidelity Validation Feedback -->
+<div class="mt-2 bg-surface-container-lowest/80 p-2 rounded border border-outline-variant/30 flex flex-col gap-1">
+<div class="flex items-center gap-2 val-check text-label-xs font-label-xs" id="req-length">
+<span class="material-symbols-outlined text-[14px]">radio_button_unchecked</span> 8-20 Characters
+                            </div>
+<div class="flex items-center gap-2 val-check text-label-xs font-label-xs" id="req-upper">
+<span class="material-symbols-outlined text-[14px]">radio_button_unchecked</span> 1 Uppercase &amp; 1 Lowercase
+                            </div>
+<div class="flex items-center gap-2 val-check text-label-xs font-label-xs" id="req-num">
+<span class="material-symbols-outlined text-[14px]">radio_button_unchecked</span> 1 Number &amp; 1 Special Char
+                            </div>
+</div>
+</div>
+<button class="btn-primary w-full h-12 rounded-lg text-headline-md font-headline-md mt-2 flex items-center justify-center gap-2" type="submit">
+                        Initialize Account
+                        <span class="material-symbols-outlined text-[18px]">check_circle</span>
+</button>
+</form>
+</div>
+<footer class="p-4 border-t border-outline-variant/30 text-center bg-surface-container-low/30">
+<p class="text-label-xs font-label-xs text-outline">By authenticating, you agree to Velocity's <a class="text-primary hover:underline" href="#">Terms of Trade</a> &amp; <a class="text-primary hover:underline" href="#">Risk Disclosures</a>.</p>
+</footer>
+</div>
+</main>
+<script>
+        function switchTab(tab) {
+            const loginForm = document.getElementById('form-login');
+            const regForm = document.getElementById('form-register');
+            const loginTab = document.getElementById('tab-login');
+            const regTab = document.getElementById('tab-</script></body></html>

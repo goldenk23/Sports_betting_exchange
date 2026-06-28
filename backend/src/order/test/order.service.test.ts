@@ -38,7 +38,7 @@ function makeService() {
     getOrderBook: jest.fn().mockReturnValue({ bids: [], asks: [] }),
     cancelOrder: jest.fn(),
   };
-  const pubSubService: any = { publishTrade: jest.fn(), publishOrderBook: jest.fn() };
+  const gateway: any = { emitOrderBook: jest.fn(), emitTrade: jest.fn(), emitOrderUpdate: jest.fn() };
   const dataSource: any = { transaction: jest.fn(async (cb: any) => cb(manager)) };
   const configService: any = { get: jest.fn().mockReturnValue(undefined) }; // -> default 1% fee
 
@@ -49,7 +49,7 @@ function makeService() {
     tradeService,
     positionService,
     matchingEngine,
-    pubSubService,
+    gateway,
     dataSource,
     configService,
   );
@@ -63,7 +63,7 @@ function makeService() {
     tradeService,
     positionService,
     matchingEngine,
-    pubSubService,
+    gateway,
   };
 }
 
@@ -112,7 +112,7 @@ describe('OrderService.placeOrder', () => {
     expect(result.trades).toHaveLength(0);
     expect(result.order.status).toBe(OrderStatus.PENDING);
     expect(result.order.filledQuantity).toBe(0);
-    expect(ctx.pubSubService.publishOrderBook).toHaveBeenCalledWith('m1', expect.anything());
+    expect(ctx.gateway.emitOrderBook).toHaveBeenCalledWith('m1', expect.anything());
   });
 
   it('settles a trade: records it, settles funds, updates both positions and the maker row', async () => {
@@ -137,7 +137,7 @@ describe('OrderService.placeOrder', () => {
     expect(ctx.walletService.settleTrade).toHaveBeenCalledWith('u1', 'seller-9', 300, 3, 'trade-trade-1', ctx.manager);
     expect(ctx.positionService.updatePosition).toHaveBeenCalledTimes(2);
     expect(ctx.marketService.updateStatus).toHaveBeenCalledWith('m1', 60, 5);
-    expect(ctx.pubSubService.publishTrade).toHaveBeenCalled();
+    expect(ctx.gateway.emitTrade).toHaveBeenCalled();
 
     // maker fully filled (5/5)
     const maker = ctx.manager.saved.find((s: any) => s.id === 'maker-1');
@@ -182,7 +182,7 @@ describe('OrderService.cancleOrder', () => {
     expect(ctx.walletService.unlockFunds).toHaveBeenCalledWith('u1', 480, 'order-cancel-order-1', ctx.manager);
     expect(ctx.matchingEngine.cancelOrder).toHaveBeenCalledWith('m1', 'order-1');
     expect(result.status).toBe(OrderStatus.CANCELLED);
-    expect(ctx.pubSubService.publishOrderBook).toHaveBeenCalled();
+    expect(ctx.gateway.emitOrderBook).toHaveBeenCalled();
   });
 
   it('throws NotFound when the order does not exist for the user', async () => {

@@ -39,9 +39,12 @@ export class Transaction {
     @Column({ name: 'balance_after', type: 'decimal', precision: 15, scale: 2 })
     balanceAfter: number;
 
-    @Column({name: 'reference_id', type: 'uuid', nullable: true})
+    // Tagged reference string linking the transaction to its cause, e.g.
+    // 'order-pending', 'order-cancel-<uuid>', 'trade-<uuid>'. VARCHAR (not UUID)
+    // because the app stores these prefixed tags; the `type` column records the kind.
+    @Column({name: 'reference_id', type: 'varchar', length: 255, nullable: true})
     @Index()
-    referenceId: string; // Optional reference ID for linking related transactions (e.g., transfer between wallets)
+    referenceId: string;
 
     @Column({ type: 'jsonb', nullable: true })
     metadata: any; // Additional metadata for the transaction

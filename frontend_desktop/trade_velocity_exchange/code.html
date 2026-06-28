@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Velocity Exchange - Main Trading Dashboard</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&amp;family=JetBrains+Mono:wght@500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+          darkMode: "class",
+          theme: {
+            extend: {
+              "colors": {
+                      "on-tertiary-fixed": "#001e2f",
+                      "secondary-fixed-dim": "#ffb2b7",
+                      "on-primary-fixed-variant": "#005236",
+                      "on-secondary-fixed": "#40000d",
+                      "inverse-on-surface": "#313032",
+                      "on-secondary-container": "#ffc2c4",
+                      "inverse-surface": "#e5e1e4",
+                      "tertiary-container": "#23acf1",
+                      "on-primary": "#003824",
+                      "tertiary": "#89ceff",
+                      "tertiary-fixed": "#c9e6ff",
+                      "outline-variant": "#3c4a42",
+                      "on-surface": "#e5e1e4",
+                      "error-container": "#93000a",
+                      "surface": "#131315",
+                      "on-error-container": "#ffdad6",
+                      "surface-container-lowest": "#0e0e10",
+                      "primary-fixed": "#6ffbbe",
+                      "surface-container-high": "#2a2a2c",
+                      "on-tertiary-container": "#003d59",
+                      "surface-container-highest": "#353437",
+                      "inverse-primary": "#006c49",
+                      "on-primary-container": "#00422b",
+                      "surface-variant": "#353437",
+                      "primary": "#4edea3",
+                      "secondary-container": "#b50036",
+                      "secondary-fixed": "#ffdadb",
+                      "surface-bright": "#39393b",
+                      "primary-container": "#10b981",
+                      "on-surface-variant": "#bbcabf",
+                      "tertiary-fixed-dim": "#89ceff",
+                      "on-background": "#e5e1e4",
+                      "surface-dim": "#131315",
+                      "on-secondary": "#67001b",
+                      "on-secondary-fixed-variant": "#92002a",
+                      "surface-tint": "#4edea3",
+                      "outline": "#86948a",
+                      "surface-container-low": "#1c1b1d",
+                      "on-tertiary": "#00344d",
+                      "secondary": "#ffb2b7",
+                      "on-primary-fixed": "#002113",
+                      "surface-container": "#201f22",
+                      "error": "#ffb4ab",
+                      "background": "#131315",
+                      "on-tertiary-fixed-variant": "#004c6e",
+                      "primary-fixed-dim": "#4edea3",
+                      "on-error": "#690005"
+              },
+              "borderRadius": {
+                      "DEFAULT": "0.125rem",
+                      "lg": "0.25rem",
+                      "xl": "0.5rem",
+                      "full": "0.75rem"
+              },
+              "spacing": {
+                      "gutter": "12px",
+                      "unit": "4px",
+                      "component-padding-x": "12px",
+                      "container-margin": "16px",
+                      "component-padding-y": "8px"
+              },
+              "fontFamily": {
+                      "body-md": ["Inter"],
+                      "headline-md": ["Inter"],
+                      "display-lg": ["Inter"],
+                      "data-lg": ["JetBrains Mono"],
+                      "data-md": ["JetBrains Mono"],
+                      "label-xs": ["Inter"]
+              },
+              "fontSize": {
+                      "body-md": ["14px", {"lineHeight": "1.5", "fontWeight": "400"}],
+                      "headline-md": ["20px", {"lineHeight": "1.4", "fontWeight": "600"}],
+                      "display-lg": ["32px", {"lineHeight": "1.2", "letterSpacing": "-0.02em", "fontWeight": "700"}],
+                      "data-lg": ["18px", {"lineHeight": "1", "fontWeight": "600"}],
+                      "data-md": ["14px", {"lineHeight": "1", "fontWeight": "500"}],
+                      "label-xs": ["11px", {"lineHeight": "1", "letterSpacing": "0.05em", "fontWeight": "600"}]
+              }
+            }
+          }
+      }
+    </script>
+<style>
+        .glass-panel {
+            background-color: rgba(28, 27, 29, 0.5); /* surface-container-low with opacity */
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(60, 74, 66, 0.3); /* outline-variant */
+        }
+        
+        .order-book-row {
+            position: relative;
+        }
+        
+        .order-book-row::before {
+            content: '';
+            position: absolute;
+            right: 0;
+            top: 0;
+            bottom: 0;
+            z-index: 0;
+        }
+        
+        .order-book-row.bid::before {
+            background-color: rgba(16, 185, 129, 0.1); /* Emerald-500 equivalent */
+            width: var(--depth-width, 0%);
+        }
+        
+        .order-book-row.ask::before {
+            background-color: rgba(244, 63, 94, 0.1); /* Rose-500 equivalent */
+            width: var(--depth-width, 0%);
+        }
+        
+        .order-book-cell {
+            position: relative;
+            z-index: 1;
+        }
+        
+        /* Hide scrollbar for cleaner UI but allow scrolling */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+</head>
+<body class="bg-background text-on-surface font-body-md h-screen overflow-hidden flex flex-col antialiased tabular-nums">
+<!-- TopNavBar (Semantic Active: Markets) -->
+<nav class="fixed top-0 w-full z-50 flex justify-between items-center px-gutter h-14 bg-surface/50 dark:bg-surface/50 backdrop-blur-xl border-b border-outline-variant/30">
+<div class="flex items-center gap-6">
+<div class="text-headline-md font-headline-md font-bold text-primary dark:text-primary tracking-tight">TradeX</div>
+<div class="hidden md:flex gap-4">
+<!-- Active Item -->
+<a class="text-primary font-bold border-b-2 border-primary pb-1 scale-95 transition-transform flex items-center h-14 pt-1" href="#">
+<span class="text-label-xs font-label-xs uppercase">Markets</span>
+</a>
+<a class="text-on-surface-variant font-body-md hover:text-primary transition-colors duration-200 flex items-center h-14" href="#">
+<span class="text-label-xs font-label-xs uppercase">Portfolio</span>
+</a>
+<a class="text-on-surface-variant font-body-md hover:text-primary transition-colors duration-200 flex items-center h-14" href="#">
+<span class="text-label-xs font-label-xs uppercase">Activity</span>
+</a>
+</div>
+</div>
+<!-- Search, Actions & Profile -->
+<div class="flex items-center gap-4">
+<!-- Socket Status -->
+<div class="flex items-center gap-2 px-2 py-1 bg-surface-container-high rounded-full border border-outline-variant/50">
+<div class="w-2 h-2 rounded-full bg-primary animate-pulse"></div>
+<span class="text-label-xs font-label-xs text-on-surface-variant">Connected</span>
+</div>
+<div class="hidden lg:flex items-center gap-4 text-data-md font-data-md border-r border-outline-variant/50 pr-4">
+<div class="flex flex-col items-end leading-none">
+<span class="text-label-xs font-label-xs text-on-surface-variant">Available</span>
+<span class="text-primary mt-1">₹42,500.00</span>
+</div>
+<div class="flex flex-col items-end leading-none">
+<span class="text-label-xs font-label-xs text-on-surface-variant">Locked: ₹12,000</span>
+</div>
+</div>
+<button class="text-on-surface-variant hover:text-primary transition-colors">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 0;">notifications</span>
+</button>
+<button class="text-on-surface-variant hover:text-primary transition-colors">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 0;">account_balance_wallet</span>
+</button>
+<img alt="User Profile" class="w-8 h-8 rounded-full bg-surface-container-high object-cover border border-outline-variant/50" data-alt="A small circular avatar image showing a highly abstract, geometric profile portrait in a premium dark mode aesthetic with sharp neon green accents." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBo3Ykvb0aHyRwMzfbjCFxwfLAgA45hfBi5ehGjsdDRp_r9vvQnBqBtMgH_DgVDFJCQgna93x3W4RnaKtByNmxs-e1r-zkzkXUmdFJJHo_kehmJV2sv6XZNjFhcEMHqppuXW0td985Szty_DoYcEIQZ1_xAh6E5OEMBYwpePllZ43zuVeDqdvucHsLpi2ekj_IWfP-ZgzzjpeVN9VS_W4LOwhEFKubCTQk72v6n1tpIozubMA_ndHHsdEnGRwWI-8bQdqUqMmYzBY4A"/>
+</div>
+</nav>
+<!-- Main Layout Container -->
+<div class="flex flex-1 pt-14 h-full">
+<!-- SideNavBar (Semantic Active: Cricket) -->
+<aside class="hidden lg:flex flex-col p-unit gap-2 fixed left-0 top-14 h-[calc(100vh-56px)] w-[280px] bg-surface-container-low/50 dark:bg-surface-container-low/50 backdrop-blur-lg border-r border-outline-variant/20 z-40">
+<!-- Wallet Summary Card -->
+<div class="p-4 mb-2 glass-panel rounded-xl">
+<div class="flex items-center gap-3 mb-4">
+<div class="w-10 h-10 rounded-full bg-surface-container-high flex items-center justify-center border border-outline-variant/50">
+<span class="material-symbols-outlined text-primary" style="font-variation-settings: 'FILL' 1;">account_balance_wallet</span>
+</div>
+<div>
+<div class="text-body-md font-body-md font-semibold text-on-surface">Active Wallet</div>
+<div class="text-label-xs font-label-xs text-on-surface-variant">Main Account</div>
+</div>
+</div>
+<button class="w-full py-2 bg-primary-container text-on-primary-container font-data-md text-data-md rounded-lg hover:bg-primary transition-colors">
+                    Deposit Funds
+                </button>
+</div>
+<!-- Navigation Links -->
+<div class="text-label-xs font-label-xs text-on-surface-variant px-3 py-2 uppercase tracking-wider">Markets</div>
+<nav class="flex-1 overflow-y-auto no-scrollbar space-y-1">
+<!-- Active Tab -->
+<a class="flex items-center gap-3 px-3 py-2 bg-primary-container text-on-primary-container font-bold rounded-xl translate-x-1" href="#">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">sports_cricket</span>
+<span class="text-body-md font-body-md">Cricket</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2 text-on-surface-variant hover:bg-surface-variant/30 rounded-xl hover:bg-surface-container-high/50 transition-all duration-200" href="#">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 0;">sports_soccer</span>
+<span class="text-body-md font-body-md">Football</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2 text-on-surface-variant hover:bg-surface-variant/30 rounded-xl hover:bg-surface-container-high/50 transition-all duration-200" href="#">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 0;">sports_basketball</span>
+<span class="text-body-md font-body-md">Basketball</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2 text-on-surface-variant hover:bg-surface-variant/30 rounded-xl hover:bg-surface-container-high/50 transition-all duration-200" href="#">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 0;">sports_tennis</span>
+<span class="text-body-md font-body-md">Tennis</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2 text-on-surface-variant hover:bg-surface-variant/30 rounded-xl hover:bg-surface-container-high/50 transition-all duration-200" href="#">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 0;">public</span>
+<span class="text-body-md font-body-md">Politics</span>
+</a>
+</nav>
+<div class="mt-auto border-t border-outline-variant/20 pt-2 space-y-1">
+<a class="flex items-center gap-3 px-3 py-2 text-on-surface-variant hover:bg-surface-variant/30 rounded-xl transition-all duration-200" href="#">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 0;">settings</span>
+<span class="text-body-md font-body-md">Settings</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2 text-on-surface-variant hover:bg-surface-variant/30 rounded-xl transition-all duration-200" href="#">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 0;">help_outline</span>
+<span class="text-body-md font-body-md">Support</span>
+</a>
+</div>
+</aside>
+<!-- Center Panel: Trading Interface -->
+<main class="flex-1 lg:ml-[280px] p-container-margin overflow-y-auto no-scrollbar flex flex-col lg:flex-row gap-container-margin">
+<!-- Left Sub-column: Market Info & Order Book -->
+<div class="flex-1 flex flex-col gap-container-margin">
+<!-- Market Header Card -->
+<div class="glass-panel rounded-xl p-4 flex flex-col gap-4">
+<div class="flex justify-between items-start">
+<div>
+<div class="flex items-center gap-2 mb-2">
+<span class="px-2 py-0.5 bg-surface-container-high rounded text-label-xs font-label-xs text-on-surface-variant border border-outline-variant/30">Sports</span>
+<span class="px-2 py-0.5 bg-surface-container-high rounded text-label-xs font-label-xs text-on-surface-variant border border-outline-variant/30 flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]">timer</span>
+                                    02:45:12
+                                </span>
+</div>
+<h1 class="text-headline-md font-headline-md text-on-surface">Will India win the 2024 T20 World Cup?</h1>
+</div>
+<button class="w-8 h-8 rounded-full bg-surface-container flex items-center justify-center border border-outline-variant/30 hover:bg-surface-container-high transition-colors">
+<span class="material-symbols-outlined text-on-surface-variant text-[18px]">star</span>
+</button>
+</div>
+<!-- Market Status Visualization (Abstract Shader Placeholder) -->
+<div class="w-full h-16 rounded-lg overflow-hidden relative border border-outline-variant/30 bg-surface-container-lowest">
+
+<div class="absolute inset-0 flex items-center justify-between px-4 pointer-events-none">
+<span class="text-data-md font-data-md text-white drop-shadow-md">YES 58%</span>
+<span class="text-data-md font-data-md text-white drop-shadow-md">NO 42%</span>
+</div>
+</div>
+</div>
+<!-- Order Book (Depth Ladder) -->
+<div class="glass-panel rounded-xl flex-1 flex flex-col overflow-hidden min-h-[400px]">
+<div class="flex justify-between items-center px-4 py-3 border-b border-outline-variant/30 bg-surface-container-low/80">
+<span class="text-label-xs font-label-xs text-on-surface-variant uppercase tracking-wider">Order Book</span>
+<div class="flex gap-2">
+<button class="w-6 h-6 rounded bg-surface-container flex items-center justify-center border border-outline-variant/50 hover:bg-surface-container-high transition-colors">
+<span class="material-symbols-outlined text-[14px] text-on-surface-variant">zoom_in</span>
+</button>
+<button class="w-6 h-6 rounded bg-surface-container flex items-center justify-center border border-outline-variant/50 hover:bg-surface-container-high transition-colors">
+<span class="material-symbols-outlined text-[14px] text-on-surface-variant">zoom_out</span>
+</button>
+</div>
+</div>
+<div class="flex text-label-xs font-label-xs text-on-surface-variant px-4 py-2 bg-surface-container-lowest border-b border-outline-variant/20">
+<div class="flex-1">Price (₹)</div>
+<div class="flex-1 text-right">Size</div>
+<div class="flex-1 text-right">Total Size</div>
+</div>
+<div class="flex-1 overflow-y-auto no-scrollbar flex flex-col-reverse text-data-md font-data-md">
+<!-- Asks (Sells) -->
+<div class="flex flex-col">
+<div class="order-book-row ask flex px-4 py-1 hover:bg-surface-variant/30 transition-colors" style="--depth-width: 80%;">
+<div class="flex-1 order-book-cell text-[#f43f5e]">60</div>
+<div class="flex-1 order-book-cell text-right text-on-surface">450</div>
+<div class="flex-1 order-book-cell text-right text-on-surface-variant">1250</div>
+</div>
+<div class="order-book-row ask flex px-4 py-1 hover:bg-surface-variant/30 transition-colors" style="--depth-width: 45%;">
+<div class="flex-1 order-book-cell text-[#f43f5e]">59</div>
+<div class="flex-1 order-book-cell text-right text-on-surface">300</div>
+<div class="flex-1 order-book-cell text-right text-on-surface-variant">800</div>
+</div>
+<div class="order-book-row ask flex px-4 py-1 hover:bg-surface-variant/30 transition-colors" style="--depth-width: 20%;">
+<div class="flex-1 order-book-cell text-[#f43f5e]">58</div>
+<div class="flex-1 order-book-cell text-right text-on-surface">500</div>
+<div class="flex-1 order-book-cell text-right text-on-surface-variant">500</div>
+</div>
+</div>
+<!-- Spread -->
+<div class="flex items-center justify-center py-2 border-y border-outline-variant/30 bg-surface-container/50">
+<span class="text-label-xs font-label-xs text-on-surface-variant">Spread: ₹1.00</span>
+</div>
+<!-- Bids (Buys) -->
+<div class="flex flex-col">
+<div class="order-book-row bid flex px-4 py-1 hover:bg-surface-variant/30 transition-colors" style="--depth-width: 35%;">
+<div class="flex-1 order-book-cell text-[#10b981]">57</div>
+<div class="flex-1 order-book-cell text-right text-on-surface">850</div>
+<div class="flex-1 order-book-cell text-right text-on-surface-variant">850</div>
+</div>
+<div class="order-book-row bid flex px-4 py-1 hover:bg-surface-variant/30 transition-colors" style="--depth-width: 60%;">
+<div class="flex-1 order-book-cell text-[#10b981]">56</div>
+<div class="flex-1 order-book-cell text-right text-on-surface">420</div>
+<div class="flex-1 order-book-cell text-right text-on-surface-variant">1270</div>
+</div>
+<div class="order-book-row bid flex px-4 py-1 hover:bg-surface-variant/30 transition-colors" style="--depth-width: 15%;">
+<div class="flex-1 order-book-cell text-[#10b981]">55</div>
+<div class="flex-1 order-book-cell text-right text-on-surface">150</div>
+<div class="flex-1 order-book-cell text-right text-on-surface-variant">1420</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- Right Sub-column: Order Entry & Panels -->
+<div class="w-full lg:w-[360px] flex flex-col gap-container-margin flex-shrink-0">
+<!-- Order Form -->
+<div class="glass-panel rounded-xl p-4 flex flex-col gap-4">
+<!-- Segmented Toggle -->
+<div class="flex bg-surface-container-lowest rounded-lg p-1 border border-outline-variant/30 relative">
+<!-- Active Indicator Background -->
+<div class="absolute inset-y-1 left-1 w-[calc(50%-4px)] bg-[#10b981] rounded shadow-sm z-0 transition-all duration-300"></div>
+<button class="flex-1 py-2 text-data-md font-data-md text-[#0e0e10] z-10 relative text-center">
+                            YES (BUY)
+                        </button>
+<button class="flex-1 py-2 text-data-md font-data-md text-on-surface-variant z-10 relative text-center hover:text-on-surface transition-colors">
+                            NO (SELL)
+                        </button>
+</div>
+<!-- Price Input -->
+<div class="flex flex-col gap-1">
+<label class="text-label-xs font-label-xs text-on-surface-variant uppercase">Price</label>
+<div class="flex bg-surface-container rounded-lg border border-outline-variant/50 overflow-hidden focus-within:border-primary transition-colors">
+<div class="flex items-center justify-center px-3 bg-surface-container-high border-r border-outline-variant/50 text-on-surface-variant text-data-md font-data-md">₹</div>
+<input class="flex-1 bg-transparent border-none text-data-lg font-data-lg text-on-surface focus:ring-0 px-3 py-2 text-right w-full" type="text" value="57.00"/>
+<div class="flex flex-col border-l border-outline-variant/50 w-8">
+<button class="flex-1 flex items-center justify-center border-b border-outline-variant/50 bg-surface-container-high hover:bg-surface-variant transition-colors">
+<span class="material-symbols-outlined text-[16px]">add</span>
+</button>
+<button class="flex-1 flex items-center justify-center bg-surface-container-high hover:bg-surface-variant transition-colors">
+<span class="material-symbols-outlined text-[16px]">remove</span>
+</button>
+</div>
+</div>
+</div>
+<!-- Quantity Input -->
+<div class="flex flex-col gap-1">
+<label class="text-label-xs font-label-xs text-on-surface-variant uppercase">Quantity</label>
+<div class="flex bg-surface-container rounded-lg border border-outline-variant/50 overflow-hidden focus-within:border-primary transition-colors">
+<input class="flex-1 bg-transparent border-none text-data-lg font-data-lg text-on-surface focus:ring-0 px-3 py-2 text-right w-full" type="text" value="10"/>
+<div class="flex flex-col border-l border-outline-variant/50 w-8">
+<button class="flex-1 flex items-center justify-center border-b border-outline-variant/50 bg-surface-container-high hover:bg-surface-variant transition-colors">
+<span class="material-symbols-outlined text-[16px]">add</span>
+</button>
+<button class="flex-1 flex items-center justify-center bg-surface-container-high hover:bg-surface-variant transition-colors">
+<span class="material-symbols-outlined text-[16px]">remove</span>
+</button>
+</div>
+</div>
+</div>
+<!-- Slider -->
+<div class="py-2">
+<input class="w-full h-1 bg-surface-container-high rounded-lg appearance-none cursor-pointer accent-[#10b981]" max="100" min="1" type="range" value="10"/>
+<div class="flex justify-between mt-1 text-label-xs font-label-xs text-on-surface-variant">
+<span>0%</span>
+<span>25%</span>
+<span>50%</span>
+<span>75%</span>
+<span>Max</span>
+</div>
+</div>
+<!-- Order Summary -->
+<div class="bg-surface-container-lowest rounded-lg p-3 border border-outline-variant/20 flex flex-col gap-2 relative overflow-hidden">
+<div class="flex justify-between items-center z-10 relative">
+<span class="text-label-xs font-label-xs text-on-surface-variant">Total Cost</span>
+<span class="text-data-md font-data-md text-on-surface">₹570.00</span>
+</div>
+<div class="flex justify-between items-center z-10 relative">
+<span class="text-label-xs font-label-xs text-on-surface-variant">Potential Payout</span>
+<span class="text-data-md font-data-md text-primary">₹1000.00</span>
+</div>
+<span class="absolute bottom-2 right-2 text-label-xs font-label-xs text-on-surface-variant/50 z-10">Fee: ₹5.70</span>
+</div>
+<!-- Submit Button -->
+<button class="w-full py-3 bg-[#10b981] text-[#0e0e10] font-data-lg text-data-lg font-bold rounded-lg hover:brightness-110 transition-all flex items-center justify-center gap-2 shadow-lg shadow-[#10b981]/20">
+                        PLACE YES ORDER
+                    </button>
+</div>
+<!-- Accordion Panels (Positions & Orders) -->
+<div class="flex flex-col gap-2 flex-1">
+<!-- My Positions -->
+<div class="glass-panel rounded-xl flex flex-col flex-1 max-h-[300px]">
+<div class="px-4 py-3 border-b border-outline-variant/30 flex justify-between items-center bg-surface-container-low/80">
+<span class="text-label-xs font-label-xs text-on-surface-variant uppercase tracking-wider">My Positions</span>
+<span class="px-2 py-0.5 bg-surface-container-high rounded text-label-xs font-label-xs text-on-surface-variant">1 Open</span>
+</div>
+<div class="p-3 flex-1 overflow-y-auto no-scrollbar">
+<div class="bg-surface-container-lowest rounded-lg border border-outline-variant/30 p-3 flex flex-col gap-2 relative">
+<div class="flex justify-between items-start">
+<div class="flex items-center gap-2">
+<span class="px-1.5 py-0.5 bg-[#10b981]/20 text-[#10b981] rounded text-label-xs font-label-xs border border-[#10b981]/30">YES</span>
+<span class="text-data-md font-data-md text-on-surface">50 Qty</span>
+</div>
+<span class="text-data-md font-data-md text-[#10b981]">+₹150.00</span>
+</div>
+<div class="flex justify-between text-label-xs font-label-xs text-on-surface-variant mt-1">
+<span>Avg: ₹54.00</span>
+<span>Cost: ₹2,700.00</span>
+</div>
+<button class="w-full mt-2 py-1.5 border border-outline-variant/50 rounded text-label-xs font-label-xs text-on-surface hover:bg-surface-variant/50 transition-colors">
+                                    CLOSE POSITION
+                                </button>
+</div>
+</div>
+</div>
+<!-- My Orders -->
+<div class="glass-panel rounded-xl flex flex-col flex-1 max-h-[250px]">
+<div class="px-4 py-3 border-b border-outline-variant/30 flex justify-between items-center bg-surface-container-low/80">
+<span class="text-label-xs font-label-xs text-on-surface-variant uppercase tracking-wider">Open Orders</span>
+<span class="px-2 py-0.5 bg-surface-container-high rounded text-label-xs font-label-xs text-on-surface-variant">1 Pending</span>
+</div>
+<div class="p-3 flex-1 overflow-y-auto no-scrollbar">
+<div class="flex justify-between items-center py-2 border-b border-outline-variant/20 last:border-0">
+<div class="flex flex-col gap-1">
+<div class="flex items-center gap-2">
+<span class="text-label-xs font-label-xs text-[#10b981]">BUY</span>
+<span class="text-data-md font-data-md text-on-surface">20 @ ₹52.00</span>
+</div>
+<span class="text-label-xs font-label-xs text-on-surface-variant">Filled: 0/20</span>
+</div>
+<button class="p-1 rounded hover:bg-surface-variant/50 text-on-surface-variant transition-colors border border-transparent hover:border-outline-variant/50">
+<span class="material-symbols-outlined text-[16px]">close</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+</div>
+</main>
+</div>
+<script>
+        // Simple script to handle segmented control toggle visually
+        document.addEventListener('DOMContentLoaded', () => {
+            const toggleContainer = document.querySelector('.bg-surface-container-lowest.rounded-lg.p-1');
+            const buttons = toggleContainer.querySelectorAll('button');
+            const activeBg = toggleContainer.querySelector('.absolute');
+            const placeOrderBtn = document.querySelector('button.w-full.py-3');
+            
+            buttons.forEach((btn, index) => {
+                btn.addEventListener('click', () => {
+                    // Reset text colors
+                    buttons.forEach(b => {
+                        b.classList.remove('text-[#0e0e10]', 'text-white');
+                        b.classList.add('text-on-surface-variant');
+                    });
+                    
+                    if(index === 0) {
+                        // YES selected
+                        activeBg.style.left = '4px';
+                        activeBg.style.backgroundColor = '#10b981'; // Emerald
+                        btn.classList.remove('text-on-surface-variant');
+                        btn.classList.add('text-[#0e0e10]');
+                        
+                        // Update big button
+                        placeOrderBtn.style.backgroundColor = '#10b981';
+                        placeOrderBtn.style.color = '#0e0e10';
+                        placeOrderBtn.style.boxShadow = '0 10px 15px -3px rgba(16, 185, 129, 0.2)';
+                        placeOrderBtn.textContent = 'PLACE YES ORDER';
+                    } else {
+                        // NO selected
+                        activeBg.style.left = 'calc(50% + 2px)';
+                        activeBg.style.backgroundColor = '#f43f5e'; // Rose
+                        btn.classList.remove('text-on-surface-variant');
+                        btn.classList.add('text-white');
+                        
+                        // Update big button
+                        placeOrderBtn.style.backgroundColor = '#f43f5e';
+                        placeOrderBtn.style.color = '#ffffff';
+                        placeOrderBtn.style.boxShadow = '0 10px 15px -3px rgba(244, 63, 94, 0.2)';
+                        placeOrderBtn.textContent = 'PLACE NO ORDER';
+                    }
+                });
+            });
+        });
+    </script>
+</body></html>

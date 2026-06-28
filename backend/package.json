@@ -5,10 +5,12 @@
   "main": "index.js",
   "scripts": {
     "build": "tsc",
-    "start": "node dist/main.js",
+    "start": "node dist/api_main.js",
+    "start:bench": "scripts\\bench.bat",
     "start:dev": "scripts\\dev.bat",
     "test": "jest",
-    "test:watch": "jest --watch"
+    "test:watch": "jest --watch",
+    "bench:engine": "ts-node benchmark/matching-engine.bench.ts"
   },
   "keywords": [],
   "author": "",

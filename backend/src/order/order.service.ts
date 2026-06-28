@@ -1,4 +1,4 @@
-import { Injectable, Inject, NotFoundException, BadRequestException, Logger } from '@nestjs/common';
+import { Injectable, Inject, NotFoundException, BadRequestException, Logger, forwardRef } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource } from 'typeorm';
 import { ConfigService } from '@nestjs/config';
@@ -9,7 +9,7 @@ import { WalletService } from '../wallet/wallet.service';
 import { TradeService } from '../trade/trade.service';
 import { PositionService } from '../position/position.service';
 import { MatchingEngine } from '../matching-engine/matching_engine';
-import { PubSubService } from '../redis/pubsub.service';
+import { MarketGateway } from '../gateway/market.gateway';
 import { OrderStatus } from '../matching-engine/types';
 import { TRADING_CONSTANTS } from '../common/constants';
 
@@ -27,8 +27,8 @@ export class OrderService {
         private positionService: PositionService,
         @Inject('MATCHING_ENGINE') 
         private matchingEngine: MatchingEngine,
-        @Inject('PUB_SUB_SERVICE')
-        private pubSubService: PubSubService,
+        @Inject(forwardRef(() => MarketGateway))
+        private gateway: MarketGateway,
         private dataSource: DataSource,//used for transactions
         private configService: ConfigService,
     ){
@@ -58,7 +58,7 @@ export class OrderService {
         const requiredFund = side=='BUY'? price*quantity: (100-price)*quantity;
 
         // execute within a databse transaction to ensure atomicity(means either all operations succeed or none do)
-        return await this.dataSource.transaction( async (manager) => {
+        const result = await this.dataSource.transaction( async (manager) => {
             try{
                 // lock the fund
                 await this.walletService.lockFunds(userId, requiredFund,`order-pending`, manager);
@@ -95,10 +95,17 @@ export class OrderService {
                  const matchResult = await this.matchingEngine.processOrder(matchingOrder);
                  this.logger.debug(`Matching engine processed order ${order.id} for user ${userId}. Trades executed: ${matchResult.trades.length}, Remaining order: ${matchResult.remainingOrder ? 'Yes' : 'No'}`);
 
+                 // Real-time events are collected here and emitted only AFTER the
+                 // transaction commits, so clients are never told about a trade that
+                 // then rolls back.
+                 const savedTrades: any[] = [];
+                 const makerUpdates: { userId: string; order: any }[] = [];
+
                  // process each trade
                  for(const trade of matchResult.trades){
                     // save trade to database
                     const savedTrade = await this.tradeService.createTrade(manager, trade);
+                    savedTrades.push(savedTrade);
 
                     //calculate trade amount feed
                     const tradeAmount = trade.price * trade.quantity;
@@ -147,6 +154,7 @@ export class OrderService {
                                 ? OrderStatus.FILLED
                                 : OrderStatus.PARTIAL;
                         await manager.save(makerOrder);
+                        makerUpdates.push({ userId: makerOrder.userId, order: makerOrder });
                     }
 
                     // update market stats
@@ -155,12 +163,6 @@ export class OrderService {
                         trade.price,
                         trade.quantity
                     );
-
-                    // push trade event to redis pubsub
-                    await this.pubSubService.publishTrade({
-                        marketId: trade.marketId,
-                        trade: savedTrade
-                    });
                     this.logger.log(`Trade executed and processed for trade ID ${savedTrade.id} between buyer ${trade.buyerId} and seller ${trade.sellerId}`);
                 }
 
@@ -180,16 +182,14 @@ export class OrderService {
 
                     // if order not fully filled, funds remains locked, they will be unlocked when the order is canceled or filled completely
 
-                    // publish order book update event to redis pubsub
-                    const orderBook = this.matchingEngine.getOrderBook(marketId, contractType as any);
-                    await this.pubSubService.publishOrderBook(marketId, orderBook);
-
                     this.logger.log(
                         `Order ${order.id} for user ${userId} processed. Status: ${order.status}, Filled Quantity: ${order.filledQuantity}/${order.quantity}`
                     );
                     return {
                         order,
                         trades: matchResult.trades,
+                        savedTrades,
+                        makerUpdates,
                     };
 
             } catch (err) {
@@ -198,6 +198,30 @@ export class OrderService {
                 throw error;
             }
         });
+
+        // ---- POST-COMMIT: broadcast real-time updates over WebSocket ----
+        // The matching engine is in-memory, so its snapshot is up to date here.
+        const orderBook = this.matchingEngine.getOrderBook(marketId);
+        this.gateway.emitOrderBook(marketId, orderBook);
+        for (const savedTrade of result.savedTrades) {
+            this.gateway.emitTrade(marketId, savedTrade);
+        }
+        // tell the taker how their order ended up
+        const takerType =
+            result.order.status === OrderStatus.FILLED ? 'filled'
+            : result.order.status === OrderStatus.PARTIAL ? 'partial'
+            : 'new';
+        this.gateway.emitOrderUpdate(userId, takerType, result.order);
+        // tell each maker their resting order changed
+        for (const m of result.makerUpdates) {
+            this.gateway.emitOrderUpdate(
+                m.userId,
+                m.order.status === OrderStatus.FILLED ? 'filled' : 'partial',
+                m.order,
+            );
+        }
+
+        return { order: result.order, trades: result.trades };
     }
 
     /**
@@ -206,7 +230,7 @@ export class OrderService {
     async cancleOrder(userId: string, orderId: string): Promise<Order> {
         this.logger.log(`Cancelling order ${orderId} for user ${userId}`);
 
-        return await this.dataSource.transaction( async (manager) => {// datasource transaction ensures all operations inside either succeed or fail together, maintaining data integrity
+        const order = await this.dataSource.transaction( async (manager) => {// datasource transaction ensures all operations inside either succeed or fail together, maintaining data integrity
             const order = await manager.findOne(Order, {
                 where: { id: orderId, userId },
                 lock: { mode: 'pessimistic_write' }, // lock the row for update
@@ -235,13 +259,15 @@ export class OrderService {
             // Update order status
             order.status = OrderStatus.CANCELLED;
             await manager.save(order);
-            
-            // publish order book update event to redis pubsub
-            const orderBook = this.matchingEngine.getOrderBook(order.marketId, order.contractType as any);
-           await this.pubSubService.publishOrderBook(order.marketId, orderBook);
-           this.logger.log(`Order cancelled: ${orderId}`);
-           return order;
+            this.logger.log(`Order cancelled: ${orderId}`);
+            return order;
         });
+
+        // ---- POST-COMMIT: broadcast updated book + notify the owner ----
+        const orderBook = this.matchingEngine.getOrderBook(order.marketId);
+        this.gateway.emitOrderBook(order.marketId, orderBook);
+        this.gateway.emitOrderUpdate(userId, 'cancelled', order);
+        return order;
     }
 
     /**
