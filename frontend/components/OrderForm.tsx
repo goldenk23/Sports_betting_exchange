@@ -46,6 +46,16 @@ export default function OrderForm({
   const totalCost = costPerUnit * q;
   const payout = 100 * q;
 
+  // ponytail: mirrors backend TRADING_CONSTANTS.DEFAULT_FEE_PERCENTAGE (1%,
+  // overridable via TRADING_FEE_PERCENTAGE env). The backend charges the fee to
+  // the SELLER only (settleTrade: seller gets tradeAmount − fee; buyer pays just
+  // the locked amount). So a BUY genuinely incurs no fee. Ceiling: assumes the
+  // whole order fills at `price`; partial fills / better maker prices make the
+  // real fee a touch lower. Upgrade path: expose the rate via a config endpoint.
+  const FEE_PCT = 0.01;
+  const fee = side === "SELL" ? p * q * FEE_PCT : 0;
+  const netProceeds = side === "SELL" ? p * q - fee : 0;
+
   const available = num(wallet?.balance);
   const maxQty = useMemo(() => {
     if (costPerUnit <= 0) return 0;
@@ -176,9 +186,16 @@ export default function OrderForm({
 
       {/* Summary */}
       <div className="flex flex-col gap-2 rounded-lg border border-outline-variant/20 bg-surface-lowest p-3">
-        <Row label="Total Cost" value={inr(totalCost)} />
+        <Row label={side === "BUY" ? "Total Cost" : "Collateral Locked"} value={inr(totalCost)} />
         <Row label="Potential Payout" value={inr(payout)} accent />
-        <Row label="Fee" value={inr(0)} muted />
+        <Row
+          label={`Fee (1%${side === "BUY" ? " — seller pays" : ""})`}
+          value={inr(fee)}
+          muted
+        />
+        {side === "SELL" && (
+          <Row label="Est. Net Proceeds" value={inr(netProceeds)} />
+        )}
       </div>
 
       {msg && (

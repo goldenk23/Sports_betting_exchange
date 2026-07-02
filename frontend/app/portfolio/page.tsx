@@ -7,12 +7,13 @@ import PortfolioOverview from "@/components/PortfolioOverview";
 import PositionsTable from "@/components/PositionsTable";
 import OrderHistory from "@/components/OrderHistory";
 import WalletHistory from "@/components/WalletHistory";
+import SettlementsList from "@/components/SettlementsList";
 import { api } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
 import { useWallet } from "@/context/WalletContext";
 import { useSocket } from "@/lib/socket";
 import { num } from "@/lib/format";
-import type { Order, Position, Transaction } from "@/lib/types";
+import type { Order, Position, Settlement, Transaction } from "@/lib/types";
 
 function PortfolioInner() {
   const { token } = useAuth();
@@ -22,16 +23,19 @@ function PortfolioInner() {
   const [positions, setPositions] = useState<Position[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
   const [txns, setTxns] = useState<Transaction[]>([]);
+  const [settlements, setSettlements] = useState<Settlement[]>([]);
 
   const load = useCallback(async () => {
-    const [pos, ord, tx] = await Promise.all([
+    const [pos, ord, tx, setl] = await Promise.all([
       api.positions().catch(() => []),
       api.myOrders().catch(() => []),
       api.transactions().catch(() => []),
+      api.settlements().catch(() => []),
     ]);
     setPositions(pos);
     setOrders(ord);
     setTxns(tx);
+    setSettlements(setl);
   }, []);
 
   useEffect(() => {
@@ -83,8 +87,9 @@ function PortfolioInner() {
           <OrderHistory orders={orders} onChanged={load} />
         </div>
 
-        <div className="col-span-12 mt-8 lg:col-span-4 lg:mt-0">
+        <div className="col-span-12 mt-8 flex flex-col gap-6 lg:col-span-4 lg:mt-0">
           <WalletHistory txns={txns} />
+          <SettlementsList settlements={settlements} />
         </div>
       </main>
     </div>

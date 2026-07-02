@@ -32,7 +32,7 @@ export default function OrdersPanel({
   return (
     <div className="glass-panel flex max-h-[250px] flex-1 flex-col rounded-xl">
       <div className="flex items-center justify-between border-b border-outline-variant/30 bg-surface-low/80 px-4 py-3">
-        <span className="label-xs text-on-surface-variant">Open Orders</span>
+        <span className="label-xs text-on-surface-variant">My Orders</span>
         <span className="label-xs rounded bg-surface-high px-2 py-0.5 text-on-surface-variant">
           {open.length} Pending
         </span>
@@ -40,7 +40,8 @@ export default function OrdersPanel({
       <div className="no-scrollbar flex-1 overflow-y-auto p-3">
         {open.length === 0 && (
           <p className="py-4 text-center text-sm text-on-surface-variant">
-            No open orders.
+            No open orders yet. Place an order and it shows here with a Cancel
+            button.
           </p>
         )}
         {open.map((o) => (
@@ -68,11 +69,12 @@ export default function OrdersPanel({
             <button
               onClick={() => cancel(o.id)}
               disabled={cancelling === o.id}
-              className="rounded border border-transparent p-1 text-on-surface-variant transition-colors hover:border-outline-variant/50 hover:bg-surface-variant/50 disabled:opacity-50"
+              className="flex items-center gap-1 rounded border border-outline-variant/50 px-2 py-1 label-xs text-on-surface-variant transition-colors hover:border-rose hover:text-rose disabled:opacity-50"
             >
-              <span className="material-symbols-outlined text-[16px]">
+              <span className="material-symbols-outlined text-[14px]">
                 {cancelling === o.id ? "progress_activity" : "close"}
               </span>
+              Cancel
             </button>
           </div>
         ))}

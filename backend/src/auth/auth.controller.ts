@@ -27,6 +27,6 @@ export class AuthController {
     @ApiBearerAuth('JWT-auth')
     async profile(@Request() req) {
         const { password, ...user } = req.user;
-        return user;
+        return { ...user, role: this.authService.roleFor(user.email) };
     }
 }

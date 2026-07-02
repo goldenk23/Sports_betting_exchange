@@ -7,6 +7,7 @@ import Sidebar from "@/components/Sidebar";
 import MarketHeader from "@/components/MarketHeader";
 import OrderBook from "@/components/OrderBook";
 import OrderForm from "@/components/OrderForm";
+import RecentTrades from "@/components/RecentTrades";
 import PositionsPanel from "@/components/PositionsPanel";
 import OrdersPanel from "@/components/OrdersPanel";
 import DepositModal from "@/components/DepositModal";
@@ -40,7 +41,7 @@ function TradeInner() {
   const [positions, setPositions] = useState<Position[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
   const [presetPrice, setPresetPrice] = useState<number | null>(null);
-  const [showDeposit, setShowDeposit] = useState(false);
+  const [walletModal, setWalletModal] = useState<null | "deposit" | "withdraw">(null);
   const [toast, setToast] = useState<string | null>(null);
 
   const selectedMarket = useMemo(
@@ -169,7 +170,8 @@ function TradeInner() {
           onSelectCategory={setCategory}
           selectedMarketId={selectedId}
           onSelectMarket={setSelectedId}
-          onDeposit={() => setShowDeposit(true)}
+          onDeposit={() => setWalletModal("deposit")}
+          onWithdraw={() => setWalletModal("withdraw")}
         />
 
         <main className="no-scrollbar flex flex-1 flex-col gap-4 overflow-y-auto p-4 lg:ml-[280px] lg:flex-row">
@@ -189,6 +191,7 @@ function TradeInner() {
                   onContractChange={setContract}
                   onPickPrice={setPresetPrice}
                 />
+                <RecentTrades socket={socket} marketId={selectedMarket.id} />
               </div>
 
               <div className="flex w-full flex-shrink-0 flex-col gap-4 lg:w-[360px]">
@@ -211,8 +214,8 @@ function TradeInner() {
         </main>
       </div>
 
-      {showDeposit && (
-        <DepositModal mode="deposit" onClose={() => setShowDeposit(false)} />
+      {walletModal && (
+        <DepositModal mode={walletModal} onClose={() => setWalletModal(null)} />
       )}
 
       {toast && (

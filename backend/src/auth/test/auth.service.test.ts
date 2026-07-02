@@ -22,8 +22,9 @@ function makeService() {
     save: jest.fn(async (w: any) => w),
   };
   const jwtService: any = { sign: jest.fn().mockReturnValue('signed-token') };
+  const configService: any = { get: jest.fn().mockReturnValue('') }; // no admin emails
   const dataSource: any = {};
-  const service = new AuthService(userRepository, walletRepository, jwtService, dataSource);
+  const service = new AuthService(userRepository, walletRepository, jwtService, configService, dataSource);
   return { service, userRepository, walletRepository, jwtService };
 }
 

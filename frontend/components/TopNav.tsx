@@ -11,6 +11,8 @@ import DepositModal from "./DepositModal";
 const LINKS = [
   { href: "/trade", label: "Markets" },
   { href: "/portfolio", label: "Portfolio" },
+  { href: "/activity", label: "Activity" },
+  { href: "/admin", label: "Admin" },
 ];
 
 export default function TopNav({ connected }: { connected: boolean }) {
@@ -30,7 +32,9 @@ export default function TopNav({ connected }: { connected: boolean }) {
             </span>
           </Link>
           <div className="hidden gap-4 md:flex">
-            {LINKS.map((l) => {
+            {LINKS.filter(
+              (l) => l.href !== "/admin" || user?.role === "admin",
+            ).map((l) => {
               const active = pathname === l.href;
               return (
                 <Link
@@ -76,6 +80,13 @@ export default function TopNav({ connected }: { connected: boolean }) {
             </div>
           </div>
 
+          <Link
+            href="/activity"
+            title="Notifications"
+            className="text-on-surface-variant transition-colors hover:text-primary"
+          >
+            <span className="material-symbols-outlined">notifications</span>
+          </Link>
           <button
             onClick={() => setShowWithdraw(true)}
             title="Withdraw"

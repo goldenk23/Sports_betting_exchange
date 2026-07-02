@@ -5,6 +5,7 @@ export type User = {
   email: string;
   name: string;
   status: "active" | "suspended" | "banned";
+  role?: "admin" | "user";
   createdAt: string;
   updatedAt: string;
 };
@@ -132,6 +133,17 @@ export type SideBook = { bids: OrderBookLevel[]; asks: OrderBookLevel[] };
 export type MarketOrderBook = { YES: SideBook; NO: SideBook };
 
 export type PlaceOrderResult = { order: Order; trades: Trade[] };
+
+export type Settlement = {
+  id: string;
+  marketId: string;
+  market?: Market;
+  resolution: boolean; // true = YES won, false = NO won
+  totalPositions: number;
+  totalPayout: number;
+  metadata: unknown;
+  createdAt: string;
+};
 
 // socket payloads
 export type OrderBookUpdate = { marketId: string; orderBook: MarketOrderBook };

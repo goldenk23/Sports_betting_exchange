@@ -9,6 +9,7 @@ import type {
   PlaceOrderDto,
   PlaceOrderResult,
   Position,
+  Settlement,
   Trade,
   Transaction,
   Wallet,
@@ -65,6 +66,19 @@ async function apiFetch<T>(
     throw new ApiError("Network error — is the backend running?", 0);
   }
 
+  // Token expired/invalid (JWT TTL is 2h). Drop the dead token and bounce to
+  // login once, so the UI never silently goes blank on every subsequent call.
+  if (res.status === 401 && auth) {
+    tokenStore.clear();
+    if (
+      typeof window !== "undefined" &&
+      !window.location.pathname.startsWith("/login")
+    ) {
+      window.location.assign("/login");
+    }
+    throw new ApiError("Session expired. Please sign in again.", 401);
+  }
+
   if (!res.ok) {
     // NestJS error shape: { statusCode, message, error }. message may be string | string[].
     let message = res.statusText || "Request failed";
@@ -106,6 +120,22 @@ export const api = {
       auth: false,
     }),
   market: (id: string) => apiFetch<Market>(`/markets/${id}`, { auth: false }),
+  // ---- Markets (admin) ----
+  createMarket: (b: {
+    title: string;
+    description: string;
+    category: string;
+    expirationDate: string;
+  }) => apiFetch<Market>("/markets", { method: "POST", body: b }),
+  activateMarket: (id: string) =>
+    apiFetch<Market>(`/markets/${id}/activate`, { method: "PATCH" }),
+  resolveMarket: (id: string, winningOutcome: "YES" | "NO") =>
+    apiFetch<Market>(`/markets/${id}/resolve`, {
+      method: "PATCH",
+      body: { winningOutcome },
+    }),
+  deleteMarket: (id: string) =>
+    apiFetch<void>(`/markets/${id}`, { method: "DELETE" }),
 
   // ---- Orders ----
   placeOrder: (b: PlaceOrderDto) =>
@@ -127,6 +157,13 @@ export const api = {
   // ---- Trades ----
   marketTrades: (marketId: string, limit = 30) =>
     apiFetch<Trade[]>(`/trades/market/${marketId}?limit=${limit}`, { auth: false }),
+  myTrades: (limit = 50) =>
+    apiFetch<Trade[]>(`/trades/my-trades?limit=${limit}`),
+
+  // ---- Settlements (read-only reference) ----
+  settlements: () => apiFetch<Settlement[]>("/settlements"),
+  settlementForMarket: (marketId: string) =>
+    apiFetch<Settlement>(`/settlements/market/${marketId}`),
 };
 
 export type { OrderBookLevel };

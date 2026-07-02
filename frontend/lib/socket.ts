@@ -24,6 +24,15 @@ export function getSocket(token: string): Socket {
   return socket;
 }
 
+/** Tear down the shared socket (call on logout so the old token can't linger). */
+export function disconnectSocket(): void {
+  if (socket) {
+    socket.removeAllListeners();
+    socket.disconnect();
+    socket = null;
+  }
+}
+
 /**
  * useSocket — exposes the shared socket (memoized per token) plus a live
  * `connected` flag. Connection state is read via useSyncExternalStore so we

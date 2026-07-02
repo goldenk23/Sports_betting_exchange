@@ -9,6 +9,7 @@ import {
 } from "react";
 import { useRouter } from "next/navigation";
 import { api, tokenStore } from "@/lib/api";
+import { disconnectSocket } from "@/lib/socket";
 import type { User } from "@/lib/types";
 
 type AuthState = {
@@ -28,21 +29,36 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [ready, setReady] = useState(false);
 
-  // Hydrate from localStorage on mount.
+  // Hydrate from localStorage on mount, then validate the token against the
+  // server. A stale/expired token gets caught here (api layer clears it and
+  // redirects on 401) instead of letting every page silently fail later.
   useEffect(() => {
     const t = tokenStore.get();
-    if (t) {
-      setToken(t);
-      const raw = localStorage.getItem(tokenStore.USER_KEY);
-      if (raw) {
-        try {
-          setUser(JSON.parse(raw));
-        } catch {
-          /* ignore corrupt cache */
-        }
+    if (!t) {
+      setReady(true);
+      return;
+    }
+    setToken(t);
+    const raw = localStorage.getItem(tokenStore.USER_KEY);
+    if (raw) {
+      try {
+        setUser(JSON.parse(raw));
+      } catch {
+        /* ignore corrupt cache */
       }
     }
-    setReady(true);
+    // Confirm the token is still valid and refresh the cached user.
+    api
+      .profile()
+      .then((u) => {
+        setUser(u);
+        localStorage.setItem(tokenStore.USER_KEY, JSON.stringify(u));
+      })
+      .catch(() => {
+        /* 401 -> api layer already cleared token + redirected; other errors
+           (e.g. backend down) keep the cached session optimistically. */
+      })
+      .finally(() => setReady(true));
   }, []);
 
   const persist = useCallback((t: string, u: User) => {
@@ -71,6 +87,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const logout = useCallback(() => {
+    disconnectSocket(); // drop the socket so the old token can't linger
     tokenStore.clear();
     setToken(null);
     setUser(null);
