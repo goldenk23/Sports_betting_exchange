@@ -5,7 +5,7 @@ import {
   Injectable,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { isAdminEmail } from './admin.util';
+import { isAdminEmail } from './admin.
 
 /**
  * Allows the request only if the authenticated user's email is in ADMIN_EMAILS
